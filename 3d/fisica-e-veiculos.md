@@ -1,12 +1,12 @@
 # 3D: Física (Jolt), Camadas e Veículos
 
-Padrões para evitar carros enroscados em degraus, trailers capotando, colisores fantasmas em pools e física instável no Godot 4.7.
+Padrões validados na documentação oficial do **Jolt Physics (padrão no Godot 4.6/4.7)** para evitar bugs silenciosos de `Area3D`, joints quebradas, veículos capotando e colisores fantasmas em pools.
 
 ---
 
-## 1. Motor e Tabela Padrão de Camadas 3D
+## 1. Tabela Padrão de Camadas 3D
 
-Use **Jolt Physics** em `project.godot` (`3d/physics_engine="Jolt Physics"`). Defina os nomes das camadas no dia 1 e documente no `GEMINI.md` do jogo:
+Defina os nomes das camadas em `project.godot` no dia 1 e centralize as constantes em código (`PhysicsLayers.WORLD_SOLID | PhysicsLayers.TERRAIN`) — nunca use números mágicos espalhados.
 
 | Layer | Bitmask | Nome sugerido | O que entra aqui |
 |---|---|---|---|
@@ -16,60 +16,67 @@ Use **Jolt Physics** em `project.godot` (`3d/physics_engine="Jolt Physics"`). De
 | 4 | `8` | `vehicles` | Carros, trailers, motorhomes |
 | 5 | `16` | `camera_only` | Copas de árvore ou barreiras exclusivas de câmera |
 | 6 | `32` | `props_low` | Bancos, fogueiras, caixas, cercas baixas |
-| 7 | `64` | `interactables` | `Area3D` de interação (`monitorable = true`, nunca bloqueio sólido) |
-
-- **Proibido usar números mágicos** espalhados nos scripts (`collision_mask = 5`). Centralize constantes em um único módulo (ex.: `PhysicsLayers.WORLD_SOLID | PhysicsLayers.TERRAIN`).
+| 7 | `64` | `interactables` | `Area3D` de interação (`monitorable = true`, sem bloqueio sólido) |
 
 ---
 
-## 2. Escolha Consciente de Física de Veículo
+## 2. Armadilhas Oficiais do Jolt Physics (CRÍTICO!)
 
-Não existe um único modelo de carro ideal — escolha conforme o papel do veículo no jogo:
+Essas diferenças oficiais entre Jolt e o antigo GodotPhysics derrubam agentes de IA desavisados:
 
-### A. Veículo Protagonista (ex.: dirigir carro, trailer ou motorhome no jogo cozy)
-Quando **dirigir e estacionar é parte central da experiência**:
-- Use **física real unificada** no Jolt: `VehicleBody3D` bem calibrado ou `RigidBody3D` com suspensão por 4 raycasts, colidindo de verdade com `terrain | world_solid | props_low`.
-- **Regras de estabilidade obrigatórias:**
-  - **Centro de massa baixo:** `center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM` com `center_of_mass.y` próximo ao eixo das rodas (evita capotar em curvas suaves!).
-  - **Amortecimento (damping) controlado** na suspensão e `angular_damp` leve para não ficar quicando infinitamente em estrada de terra.
-  - **Freio de mão real:** ao estacionar em ladeira, aplique travamento real (`freeze = true` quando velocidade `<= 0.05 m/s` e freio de mão puxado, ou freio forte nas 4 rodas) para o motorhome não escorregar sozinho enquanto o jogador acampa!
-  - **Reboque/Trailer engatado:** use junta física com limites angulares explícitos (`Generic6DOFJoint3D` no ponto do engate com limite de *yaw* ~`65°–75°`, *pitch* ~`20°`, *roll* ~`15°` e leve amortecimento angular) para evitar *jackknife* descontrolado ou explosão de física ao dar ré.
-
-### B. Trânsito NPC em Massa (dezenas de carros)
-- `AnimatableBody3D` seguindo rede viária + `height_at()` é válido para economizar CPU.
-- **Armadilha (lição do *Cidade Livre*):** se o jogador puder sair de um carro em movimento, **nunca** desligue a colisão enquanto ainda houver velocidade; continue freando com `move_and_collide()` até parar completamente.
-
----
-
-## 3. Personagem (`CharacterBody3D`), Rampas e Degraus
-
-- **Escala da cápsula:** raio `0.32–0.35 m`, altura `1.75 m` (compatível com escala real `1 u = 1 m`).
-- **Configuração base:** `floor_max_angle = deg_to_rad(46.0)`, `floor_snap_length = 0.25`, `wall_min_slide_angle = deg_to_rad(15.0)`.
-- **Rampas e degraus sem enroscar:**
-  - Qualquer rampa (acesso de ponte, entrada de acampamento, escada de trailer) precisa acompanhar a subdivisão real do chão (nunca ligar apenas dois extremos em linha reta sobre um terreno curvo).
-  - Estenda a base da rampa `0.10–0.15 m` abaixo da superfície do piso inferior para eliminar qualquer beirada/degrau invisível.
-- **Combate e Interação em 3D:** nunca valide só distância 2D/3D — sempre valide **diferença de altura (`|dy|`)** e **linha de visão (`raycast` em `world_solid`)** para não interagir nem acertar através de paredes ou pontes acima/abaixo.
+1. **`Area3D` NÃO detecta `StaticBody3D` por padrão no Jolt!**
+   - Também não detecta `RigidBody3D` congelado com `FREEZE_MODE_STATIC` nem `GridMap`.
+   - **Exemplo real onde a IA cai:** colocar um `Area3D` no "fantasma" de uma barraca ou fogueira para testar se encosta em pedra/árvore/prédio estático — `get_overlapping_bodies()` **retorna vazio silenciosamente**!
+   - **Solução recomendada (melhor performance):** use consulta localizada direta via `get_world_3d().direct_space_state.intersect_shape(query)` com `PhysicsShapeQueryParameters3D`. Só ligue `physics/jolt_physics_3d/simulation/areas_detect_static_bodies` globalmente se for indispensável (e filtre estritamente as máscaras para não degradar performance em terrenos grandes).
+2. **Propriedades de *soft limits* em Joints são ignoradas pelo Jolt:**
+   - Jolt ignora (e emite warning para) `bias`, `damping`, `softness`, `relaxation`, `restitution` e `erp` em `PinJoint3D`, `HingeJoint3D`, `SliderJoint3D`, `ConeTwistJoint3D` e `Generic6DOFJoint3D`. Deixe essas propriedades no padrão e controle amortecimento no próprio `RigidBody3D` (`angular_damp` / `linear_damp`) ou via forças em `_physics_process`.
+3. **Normais/triângulos precisos em terrenos acidentados:**
+   - Ative `physics/jolt_physics_3d/queries/enable_ray_cast_face_index = true` quando raycasts de rodas/personagem em heightmaps ou malhas côncavas precisarem de normais/índices de face consistentes.
+4. **Collision Margins no Jolt:**
+   - Diferente de outros motores, o Jolt **encolhe a forma internamente** antes de aplicar o raio convexo — ou seja, a margem arredonda cantos sem aumentar o tamanho físico real, escalando automaticamente via `collision_margin_fraction`. Não fique ajustando `margin` na mão sem necessidade.
+5. **Escala em formas e corpos:** o Jolt suporta corretamente escala (inclusive não-uniforme) em shapes e rigid bodies, e `solver_priority` em joints apenas ordena a resolução sem multiplicar custo de CPU.
+6. **3D Physics Interpolation:** ative `physics/common/physics_interpolation = true` para movimento suave em monitores 120–240 Hz; sempre chame `reset_physics_interpolation()` ao teleportar ou tirar entidades do pool.
 
 ---
 
-## 4. Pools Seguros e Verificação de Espaço Livre
+## 3. Física de Veículos: `VehicleBody3D` vs. Custom Raycast Vehicle
 
-- **Zero colisores fantasmas em pools:** toda entidade reaproveitável implementa um método único `set_pooled(pooled: bool)`:
+Escolha conforme o papel do veículo no jogo:
+
+| Tipo | Quando usar | Prós e cuidados |
+|---|---|---|
+| **`VehicleBody3D` + `VehicleWheel3D`** (no Jolt) | Protótipo rápido ou direção simples | No Jolt ficou muito mais estável que no GodotPhysics antigo, porém ainda limita ajuste fino de curvas de aderência e pode capotar se mal calibrado. |
+| **Custom Raycast Vehicle** (`RigidBody3D` + 4 `RayCast3D`/`ShapeCast3D` aplicando mola/amortecedor $F = kx - cv$ via `apply_force_at_position()`) | **Recomendado** quando dirigir carro/trailer/motorhome é o coração do jogo (*cozy*, estrada de terra, sim-cade) | Controle absoluto sobre suspensão macia, aderência por `SurfaceMask` (asfalto/terra/lama), barra anti-rolagem e **zero capotamentos bizarros**. |
+| **`AnimatableBody3D`** seguindo spline/estrada | Trânsito NPC em massa (dezenas de carros) | Muito leve em CPU. Nunca desligue colisão de um carro abandonado em movimento — continue freando com `move_and_collide()`. |
+
+**Regras de estabilidade para carro/trailer/motorhome protagonista:**
+- **Centro de massa baixo:** `center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM` com `center_of_mass.y` próximo ao eixo das rodas.
+- **Freio de mão real em ladeira:** quando `speed <= 0.05 m/s` com freio de mão puxado/acampado, aplique travamento real (`freeze = true` com `FREEZE_MODE_KINEMATIC` ou freio alto nas 4 rodas) para o motorhome não escorregar enquanto o jogador acampa.
+- **Reboque/Trailer engatado:** conecte no ponto do engate com `Generic6DOFJoint3D` usando limites angulares rígidos (ex.: *yaw* `±70°`, *pitch* `±20°`, *roll* `±15°`), mantendo as propriedades não suportadas pelo Jolt no padrão e amortecendo o balanço via `angular_damp` no trailer.
+
+---
+
+## 4. `CharacterBody3D`, Rampas, Pools e Verificação de Espaço
+
+- **Cápsula padrão (`1 u = 1 m`):** raio `0.32–0.35 m`, altura `1.75 m`; `floor_max_angle = deg_to_rad(46.0)`, `floor_snap_length = 0.25`.
+- **Rampas sem degrau:** acompanham a subdivisão real do chão (nunca ligam só dois extremos em linha reta sobre relevo curvo) e descem `0.10–0.15 m` abaixo do piso inferior.
+- **Interação/Combate 3D:** valide sempre distância + diferença de altura (`|dy|`) + `raycast` em `world_solid`.
+- **Pools sem colisores fantasmas:**
   ```gdscript
   func set_pooled(pooled: bool) -> void:
-      visible = not pooled
-      process_mode = Node.PROCESS_MODE_DISABLED if pooled else Node.PROCESS_MODE_INHERIT
-      collision_layer = 0 if pooled else _default_layer
-      collision_mask = 0 if pooled else _default_mask
-      # Também desligar monitoring/monitorable de qualquer Area3D filha!
+  	visible = not pooled
+  	process_mode = Node.PROCESS_MODE_DISABLED if pooled else Node.PROCESS_MODE_INHERIT
+  	collision_layer = 0 if pooled else _default_layer
+  	collision_mask = 0 if pooled else _default_mask
+  	if not pooled:
+  		reset_physics_interpolation()
+  	# Desligar também monitoring/monitorable de qualquer Area3D filha!
   ```
-- **Checar se cabe estacionar / montar barraca / spawnar objeto:**
-  - **NUNCA** use apenas um raio esférico aproximado (bloqueia vagas vizinhas ou aceita lugares atravessando parede).
-  - Use `PhysicsShapeQueryParameters3D` com `BoxShape3D` orientado pelo `Transform3D` exato do objeto **+** verificação de inclinação máxima do terreno nos 4 cantos (`slope <= 0.15`) **+** consulta à `SurfaceMask`.
+- **Checar espaço livre (estacionar / armar barraca):** use `direct_space_state.intersect_shape()` com `BoxShape3D` orientado pelo `Transform3D` exato + inclinação nos 4 cantos (`slope <= 0.15`) + `SurfaceMask` (nunca `Area3D` contra estáticos no Jolt nem raio esférico grosseiro!).
 
 ---
 
 ## 5. Como Validar
 
-- `--drive-test`: dirige em reta, subida de `10%`, curva fechada, freio de mão em ladeira (confere deslocamento `< 0.05 m` após `3 s`), engate/desengate de trailer (se houver) e colisão contra parede (sem atravessar nem capotar).
-- `--pool-test`: ativa e devolve entidades ao pool, executando shape query no local antigo para garantir `0` colisões fantasmas.
+- `--drive-test`: reta, subida `10%`, curva fechada, freio de mão em ladeira (`deslocamento < 0.05 m` em `3 s`), engate/ré de trailer (se houver) e colisão contra parede sem atravessar nem capotar.
+- `--pool-test`: ativa e devolve entidades ao pool, confirmando `0` hits em `intersect_shape` no ponto antigo.

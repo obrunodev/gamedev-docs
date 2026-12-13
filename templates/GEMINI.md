@@ -1,50 +1,57 @@
 # <Nome do Jogo> — Regras do Projeto (Antigravity)
 
-> **Base compartilhada:** ative a skill global `godot-gamedev` (`~/Dev/jogos/gamedev-docs`) e leia apenas os guias relevantes para a tarefa atual antes de planejar ou editar código.
+> **Base compartilhada:** ative a skill global `godot-gamedev` (`~/Dev/jogos/gamedev-docs`) e leia apenas os guias relevantes para a issue atual antes de planejar ou editar código.
 
-## Visão Geral
+## Comandos Rápidos (Execute Sempre)
 
-- **Tipo:** <2D / 3D> — <resumo em 1–2 linhas do gênero e experiência principal>
-- **Engine:** Godot 4.7+ (<Forward Plus / Compatibility>, <Jolt Physics se 3D>)
-- **Linguagem:** GDScript com tipagem estática estrita (identificadores em inglês; textos do jogo, comentários `##` e commits em português simples).
-- **Documentação local:**
-  - `docs/gdd.md`: visão de design, mecânicas e escopo.
-  - `docs/arquitetura.md`: pastas, cenas, autoloads, contratos de dados e pontos de extensão.
+```powershell
+# Checagem rápida obrigatória (compilação + todas as ferramentas de teste)
+.\Testar.ps1
 
-## Arquitetura Local
+# Validação com inspeção visual (--shots)
+.\Testar.ps1 smoke -Fotos C:\temp\<jogo>_fotos
 
-- **Autoloads (`project.godot`):**
-  - `Events` (`scripts/core/events.gd`)
-  - `GameSettings` (`scripts/core/game_settings.gd`)
-- **Camadas de Física (<2D / 3D>):**
-  - `1`: `<world_solid>`
-  - `2`: `<terrain / ally_hurtbox>`
-  - `3`: `<actors / enemy_hurtbox>`
-  - *(atualize conforme `project.godot`)*
-- **Contrato de Assets:**
-  - *(Se 2D: tamanho de tile/frame, pivô nos pés, filtro `Nearest` ou `Linear`)*
-  - *(Se 3D: `1 u = 1 m`, pivô `y = 0`, frente `-Z`, wrapper `.tscn` obrigatório)*
+# Sincronizar UIDs e cache de classes (após criar class_name ou editar .tscn)
+godot --headless --editor --import --quit --path .
+```
 
-## Regras Específicas Deste Projeto
+## Contexto do Projeto
 
-1. **Arquivos enxutos:** mantenha scripts abaixo de ~600 linhas; prefira cenas `.tscn` modulares + `Resource` (`.tres`/JSON) em vez de montar tudo hardcoded em um único script.
-2. **Testes isolados:** todo teste automatizado mora em `scripts/tools/` herdando de `TestRunner` (nunca em `main.gd`) e usa arquivos temporários por PID (nunca altera o save real do jogador).
-3. **`project.godot`:** revise `git diff project.godot` antes de commitar para não incluir regravações automáticas do editor.
-4. **Processos do Godot:** encerre apenas processos que você iniciou; nunca execute duas instâncias do Godot ao mesmo tempo.
+- **Tipo:** <2D / 3D> — <resumo em 1–2 linhas da experiência principal>
+- **Engine:** Godot 4.7+ (<Forward Plus / Compatibility>, <Jolt Physics se 3D>, `physics_interpolation = true`)
+- **Idioma:** identificadores no código em inglês; textos do jogo, comentários `##`, docs e commits em português simples.
+- **Docs locais:** `docs/gdd.md` (design e mecânicas) · `docs/arquitetura.md` (pastas, cenas e contratos).
+- **Autoloads:** `Events` (`scripts/core/events.gd`) · `GameSettings` (`scripts/core/game_settings.gd`).
+- **Camadas de Física (<2D / 3D>):** `1` `<world_solid>` · `2` `<terrain / ally_hurtbox>` · `3` `<actors / enemy_hurtbox>` *(sincronize com `project.godot`)*.
+- **Contrato de Assets:** *(2D: pivô nos pés, filtro `Nearest`/`Linear` | 3D: `1 u = 1 m`, pivô `y = 0`, frente `-Z`, wrapper `.tscn`)*.
 
-## Validação Obrigatória
+## Fronteiras (Sempre / Pergunte Antes / Nunca)
 
-| O que mudou | Comando |
+### Sempre faça
+- Use tipagem estática estrita em GDScript (`Array[T]`, `Dictionary[K, V]`, parâmetros e retornos tipados).
+- Prefira composição (`%UniqueNames`, sinais para cima, métodos/injeção para baixo) e scripts enxutos (`< 600` linhas).
+- Escreva testes em `scripts/tools/` herdando de `TestRunner`, usando arquivos temporários por PID.
+- Abra e inspecione visualmente os PNGs de `-Fotos` em qualquer mudança visual, espacial, de câmera, shader ou UI.
+
+### Pergunte antes
+- Antes de alterar `project.godot`, mudar camadas de física ou adicionar plugins/addons externos.
+- Antes de fazer `git commit`, merge na `main` ou `git push`.
+- Quando encontrar bug lateral ou ideia fora da issue atual (sugira abrir nova issue).
+
+### Nunca faça
+- Nunca invente strings `uid://...` manualmente em `.tscn`/`.tres` nem ignore arquivos `.uid` no Git.
+- Nunca use `--check-only --script` com autoloads nem rode duas instâncias do Godot ao mesmo tempo.
+- Nunca encerre processos Godot que você não iniciou nem escreva no arquivo de save real do jogador durante testes.
+- Nunca monte lógica de gameplay/testes dentro de `main.gd` ou código de UI.
+
+## Matriz de Validação e Fluxo de Issues
+
+| Área alterada | Comando mínimo |
 |---|---|
-| Qualquer script GDScript (obrigatório) | `.\Testar.ps1` |
-| <Sistema principal, ex.: combate / mapa> | `.\Testar.ps1 <modo> -Fotos <PASTA>` |
-| Mudança ampla / fechamento de issue | `.\Testar.ps1 todos -Fotos <PASTA>` |
+| Qualquer `.gd` | `.\Testar.ps1` |
+| <Sistema principal> | `.\Testar.ps1 <modo> -Fotos <PASTA>` |
+| Fechamento de issue | `.\Testar.ps1 todos -Fotos <PASTA>` |
 
-- **Inspeção visual obrigatória:** sempre que alterar mapa, arte, animações, shaders, câmera, iluminação ou UI, rode com `-Fotos <PASTA>` e **abra/inspecione as imagens PNG** antes de concluir.
-
-## Fluxo com GitHub Issues
-
-- Leia a issue (`gh issue view N`) e confira bugs abertos antes de começar. O **"Pronto quando"** define o escopo.
-- Trabalhe numa branch dedicada (`etapa/<nome>`, `feat/<nome>` ou `fix/<nome>`) a partir da `main`.
-- Desvios ou ideias novas viram sugestão de nova issue — não misture no diff atual.
-- Commit, merge na `main` e `git push` somente quando o usuário pedir. O commit final leva `Closes #N`.
+- Leia `gh issue view N` antes de iniciar; o **"Pronto quando"** define o escopo.
+- Trabalhe em branch dedicada (`etapa/<nome>`, `feat/<nome>`, `fix/<nome>`) a partir da `main`.
+- Commit final leva `Closes #N` (em inglês).

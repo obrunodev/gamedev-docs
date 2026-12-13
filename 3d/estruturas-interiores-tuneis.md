@@ -1,54 +1,50 @@
 # 3D: Estruturas, Interiores, Pontes e Túneis
 
-Regras para garantir que paredes nunca sejam "passáveis", túneis nunca fiquem fechados pelo terreno e interiores (incluindo trailers/motorhomes) funcionem sem travar jogador ou câmera.
+Regras para eliminar paredes "passáveis", túneis fechados pelo relevo e problemas de câmera/física em interiores (incluindo trailers e motorhomes).
 
 ---
 
 ## 1. Regra do Módulo Sólido (Visual + Colisão Nascem Juntos)
 
-O bug de "parede visual fechada, mas passável" (ou colisão invisível no meio do nada) acontece quando visual e colisão são criados em lugares separados ou com coordenadas duplicadas.
+O erro de "parede visual fechada, mas passável" acontece quando malha visual e colisão são definidas em lugares separados.
 
-- **Regra obrigatória:** cada parede, teto, ponte, porta ou prop é definido **uma única vez** — seja numa cena `.tscn` modular (com `MeshInstance3D` + `CollisionShape3D` irmãos no mesmo nó) ou numa função única (`add_solid_wall(transform, size)`) que gera visual e collider a partir do **mesmo `Transform3D` e `Vector3` de tamanho**.
-- **Espessura física real:** nunca use planos sem espessura (`QuadMesh` / `PlaneMesh`) como paredes ou pisos sólidos de estruturas fechadas. Use espessura mínima de `0.15–0.25 m` (para paredes de casa/túnel) ou `0.08–0.12 m` (para paredes finas de trailer/barraca). Isso evita *tunneling* de câmera e jogador.
-- **Faces visíveis por dentro e por baixo:** qualquer teto, marquise, varanda, toldo ou fundo de ponte visto de baixo precisa ter face inferior fechada (ou ser uma caixa sólida fechada). Nunca use malha unilateral aberta olhando só para cima.
-- **Colliders primitivos em vez de malha complexa:** prefira múltiplos `BoxShape3D` / `ConvexPolygonShape3D` simples no mesmo `StaticBody3D`. Reserve `ConcavePolygonShape3D` apenas para geometria estática irregular indispensável (e sempre de baixa densidade).
+- **Fonte única de geometria:** cada parede, teto, ponte, porta ou prop nasce **uma única vez** — numa cena `.tscn` modular (com `MeshInstance3D` + `CollisionShape3D` irmãos), num `.glb` com sufixo de importação (`-colonly` / `-convcolonly`), ou numa função única (`add_solid_wall(xf, size)`) que cria visual e collider do **mesmo `Transform3D` e `size`**.
+- **Espessura física real:** nunca use planos 0-espessura (`QuadMesh` / `PlaneMesh`) como parede ou piso de estrutura fechada. Use espessura mínima `0.15–0.25 m` (casas/túneis) ou `0.08–0.12 m` (paredes finas de trailer/barraca) para evitar *tunneling* de jogador e câmera.
+- **Faces inferiores fechadas:** tetos, marquises, varandas, toldos e fundos de ponte vistos de baixo precisam de face inferior real (ou serem blocos fechados).
+- **Colliders primitivos:** prefira múltiplos `BoxShape3D` / `ConvexPolygonShape3D` no mesmo `StaticBody3D` em vez de malha visual detalhada como `ConcavePolygonShape3D`.
+- **Occlusion Culling (`OccluderInstance3D`):** em cidades, lojas ou interiores fechados, adicione `OccluderInstance3D` simplificados em paredes estáticas grandes e ative `rendering/occlusion_culling/use_occlusion_culling = true` (não mova occluders em runtime).
 
 ---
 
 ## 2. Regra Anti-Hack para Túneis, Cavernas e Pontes
 
-`HeightMapShape3D` é **estritamente 2.5D** (só representa uma única altura `Y` para cada `(x, z)`).
+`HeightMapShape3D` é **estritamente 2.5D** (não representa balanços nem cavernas com duas alturas no mesmo `(x, z)`).
 
-- **NUNCA faça isso (anti-padrão do *Cidade Livre*):**
-  - Tentar "furar" o heightmap escondendo células na boca do túnel por distância aproximada e colocar uma tampa `ConcavePolygonShape3D` avulsa em cima com paredes geradas em outro script. Isso tampa a boca com a rampa do terreno e dessincroniza paredes da colisão.
+- **NUNCA faça isso (anti-padrão do *Cidade Livre*):** esconder células na boca do túnel por distância aproximada (`_at_mouth`) e empilhar uma tampa `ConcavePolygonShape3D` solta com paredes geradas em outro módulo. A rampa do corte fecha a entrada e as paredes dessincronizam da colisão.
 - **Jeito certo para Túnel ou Caverna:**
-  1. Esculpa uma **trincheira aberta** no heightmap até a altura do piso interno.
-  2. Encaixe um **módulo 3D fechado e autossuficiente** (`.tscn` ou construtor único): piso + parede esquerda + parede direita + teto (todos `BoxShape3D` sólidos) + moldura/portal nas duas bocas.
-  3. Cubra o topo da trincheira com **malhas de morro/rocha** (também com colisão) sobrepondo as bordas da trincheira — o portal fica 100% livre e toda parede é garantidamente sólida.
-- **Jeito certo para Ponte:**
-  1. O terreno/rio passa livremente por baixo da ponte (sem levantar o leito).
-  2. A ponte é um módulo único com: tabuleiro caminhável/dirigível (camada `terrain`), guarda-corpos laterais sólidos (`world_solid`), pilares descendo **abaixo** do leito do rio e cabeceiras conectadas exatamente na altura da estrada (diferença `<= 0.02 m`, zero degrau).
+  1. Esculpa uma **trincheira aberta** no heightmap até o nível da pista/piso interno (ou, se necessário, abra um vão exato com `@GDScript.NAN` na colisão sincronizado com a malha visual).
+  2. Encaixe um **módulo 3D fechado autossuficiente** (piso + paredes laterais + teto em `BoxShape3D` + portais nas duas bocas — visual e colisão juntos).
+  3. Cubra o topo da trincheira com **malhas de morro/rocha sólidas** sobrepondo as bordas da trincheira. A entrada fica 100% aberta e toda parede é garantidamente intransponível.
+- **Jeito certo para Ponte:** o rio/vale passa livre por baixo; a ponte é um módulo único com tabuleiro (`terrain`), guarda-corpos (`world_solid`), pilares descendo abaixo do leito e cabeceiras alinhadas à estrada (`dy <= 0.02 m`).
 
 ---
 
 ## 3. Interiores Caminháveis (Casas, Lojas, Trailers e Motorhomes)
 
-- **Dimensões ergonômicas mínimas** (para cápsula de jogador raio `0.35 m` / altura `1.75 m` e câmera não travarem):
-  - Largura livre de porta: `>= 1.2 m` (altura `>= 2.2 m`).
-  - Corredor interno caminhável: `>= 0.9–1.0 m` livre entre móveis.
-  - Pé-direito interno: `>= 2.2 m` em trailers/motorhomes compactos; `>= 2.8–3.2 m` em casas/lojas (câmera em terceira pessoa precisa de folga vertical!).
-- **Câmera em interiores pequenos (ex.: dentro de trailer/motorhome ou barraca):**
-  - Terceira pessoa longa bate nas paredes e pula violentamente em espaços de `2×5 m`.
-  - **Solução recomendada:** transição suave para **primeira pessoa** ou **câmera interna dedicada / recuo aproximado** ao entrar em espaços compactos, ou parede/teto com fade quando visto de fora.
-- **Padrão específico para Trailer / Motorhome (Dirigir ↔ Acampar):**
-  - **Modo Dirigindo:** o veículo usa apenas um **collider externo simplificado** (composto por 1–2 `BoxShape3D`); o jogador fica ancorado no assento (sem colisão própria competindo com o interior); todos os objetos internos (cama, fogão, xícara, mochila) são estáticos/filhos sem física livre. **Nunca** deixe `RigidBody3D` soltos dentro de um veículo em movimento (gera explosão de física no Jolt).
-  - **Modo Estacionado / Acampado:** o veículo trava o freio/estabiliza (ou troca suavemente para estado ancorado), habilita o collider interno oco (piso + paredes + teto com vão de porta real) e libera a porta/degrau para o jogador entrar e interagir com cama, geladeira, fogão e armário.
+- **Dimensões ergonômicas mínimas** (para cápsula raio `0.35 m` / altura `1.75 m`):
+  - Vão livre de porta: largura `>= 1.2 m`, altura `>= 2.2 m`.
+  - Corredor interno livre entre móveis: `>= 0.9–1.0 m`.
+  - Pé-direito: `>= 2.2 m` em trailers/motorhomes compactos; `>= 2.8–3.2 m` em casas/lojas (folga para câmera em terceira pessoa).
+- **Câmera em espaços compactos (trailer/motorhome/barraca):**
+  - Câmera longa de terceira pessoa bate nas paredes em espaços de `2×5 m`. Use transição suave para **primeira pessoa**, **câmera interna dedicada** ou parede/teto com corte/fade.
+- **Padrão validado para Trailer / Motorhome (Dirigir ↔ Acampar):**
+  - **Modo Dirigindo:** o veículo usa collider externo simplificado (1–2 `BoxShape3D`); jogador acoplado ao assento sem colisão própria; todos os móveis/itens internos são estáticos/travados. **Nunca** deixe `RigidBody3D` soltos dentro de um veículo em movimento (causa explosão de física no Jolt).
+  - **Modo Estacionado / Acampado:** o veículo trava o freio/estabiliza (`freeze = true` quando parado), ativa o collider interno oco (piso + paredes + teto com vão real na porta) e libera entrada e interações internas (cama, fogão, geladeira, armário).
 
 ---
 
-## 4. Como Validar
+## 4. Como Validar (`--structure-test`)
 
-- **Teste de colisão de paredes e portais (`--structure-test`):**
-  - Disparar raycasts de dentro para fora contra todas as paredes de túneis/casas/trailers → **100% precisam colidir** (zero parede passável).
-  - Disparar raycast/sweep de cápsula através de toda porta, boca de túnel e ponte → **100% precisam passar livres** (zero boca fechada ou obstáculo invisível).
-- **Screenshots (`--shots`):** câmera entrando na boca do túnel/ponte, câmera de dentro do interior olhando para a porta e vista externa conferindo encaixe com o chão.
+- **Paredes intransponíveis:** raycasts de dentro para fora contra todas as paredes de túneis, casas e trailers → **100% precisam colidir**.
+- **Portais livres:** sweeps de cápsula através de toda porta, boca de túnel e ponte → **100% precisam passar sem bloqueio**.
+- **Screenshots (`--shots`):** entrada de túnel/ponte, vista interna olhando para a porta e vista externa conferindo encaixe com o terreno.

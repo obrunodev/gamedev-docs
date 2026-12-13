@@ -1,73 +1,62 @@
 # 3D: Terreno, Água e Máscaras (Zero Grama no Concreto)
 
-Regras nascidas diretamente dos problemas de geração de mapa do *Cidade Livre*. O objetivo é tornar **matematicamente impossível** grama nascer no concreto, estrada ficar serrilhada ou chão abrir buracos.
+Regras nascidas das lições do *Cidade Livre* e validadas com a documentação oficial do Godot 4 + Jolt Physics. O objetivo é tornar **matematicamente impossível** nascer grama no concreto, estrada ficar serrilhada ou chão abrir buracos.
 
 ---
 
-## 1. Fonte Única de Verdade: `SurfaceMask`
+## 1. Fonte Única de Verdade: `SurfaceMask` (CPU-Side)
 
-Nunca deixe dois sistemas decidirem separadamente onde tem estrada, água, acampamento ou mata.
+Nunca deixe dois sistemas decidirem separadamente onde há estrada, água, acampamento ou mata.
 
-Crie uma grade/mapa central (`SurfaceMask` — ex.: `PackedByteArray` ou textura de máscara alinhada ao terreno) com tipos claros:
-- `0 = NATURAL_GRASS`
-- `1 = FOREST_FLOOR`
-- `2 = DIRT_ROAD`
-- `3 = ASPHALT / CONCRETE`
-- `4 = SAND / BANK`
-- `5 = WATER`
-- `6 = CAMP_PAD / BUILDING`
+Mantenha uma grade/máscara central em RAM (`SurfaceMask`: `PackedByteArray` alinhado ao terreno) com tipos explícitos:
+- `0 = NATURAL_GRASS` · `1 = FOREST_FLOOR` · `2 = DIRT_ROAD` · `3 = ASPHALT / CONCRETE` · `4 = SAND / BANK` · `5 = WATER` · `6 = CAMP_PAD / BUILDING`
 
-**Todos os consumidores leem essa mesma máscara:**
-1. **Shader / pintura do terreno** (define textura e cor do chão).
-2. **Spawner de vegetação e props** (`MultiMesh` de grama, arbustos, pedras, árvores).
-3. **Física / áudio de passos e pneus** (som de asfalto vs. cascalho vs. grama vs. água; aderência do carro).
-4. **Validador de construção/acampamento** (onde pode armar barraca, fogueira ou estacionar).
+**Todos os sistemas consomem essa mesma máscara:**
+1. **Shader / splatmap do terreno** (cor e textura do chão).
+2. **Spawner de vegetação e props (`MultiMeshInstance3D`)**.
+3. **Física e áudio de pneus/passos** (aderência de lama vs. terra vs. asfalto; som de passos).
+4. **Validador de acampamento/construção** (onde pode armar barraca, fogueira ou estacionar).
 
-**Regra anti-vazamento de vegetação:**
-- Antes de colocar qualquer grama/arbusto/árvore em `(x, z)` com raio `r`, teste **centro + 4 pontos cardeais a distância `r + margem`** contra `SurfaceMask`. Se **qualquer** ponto cair em estrada, concreto, água ou área construída, **rejeite o spawn**.
+**Regras críticas de performance e anti-vazamento:**
+- **Zero GPU→CPU readback:** nunca chame `Image.get_pixel()` em uma textura comprimida da GPU a cada frame por roda ou pé. Converta `(x, z)` direto para índice da `SurfaceMask` em `PackedByteArray` na RAM (ou consulte a cada 4–5 frames para efeitos de pneu/poeira).
+- **Footprint completo antes de plantar vegetação:** para colocar grama/arbusto/árvore em `(x, z)` com raio `r`, valide **centro + 4 pontos cardeais a distância `r + margem`**. Se **qualquer** ponto tocar `DIRT_ROAD`, `ASPHALT`, `WATER` ou `CAMP_PAD/BUILDING`, **rejeite o spawn**.
 
 ---
 
-## 2. Relevo (`HeightMapShape3D`) e Terraplanagem em Ordem Fixa
+## 2. Pipeline de Relevo (`HeightMapShape3D`) em Ordem Fixa
 
-O pipeline de geração de terreno deve seguir sempre esta ordem estrita:
+Para terrenos customizados (ou plugins como **Terrain3D** em GDExtension):
 
 1. **Relevo base contínuo** (`FastNoiseLite` / zonas de bioma) → gera `h[]`.
 2. **Hidrografia (rios e lagos):**
-   - Esculpe a calha com **largura e `bank_blend` confinados à margem** — confira que a rampa da margem não invade estradas vizinhas (lição da Beira-Rio no *Cidade Livre*).
+   - Calha confinada à faixa da margem (`bank_blend` controlado) — nunca deixe a calha do rio rebaixar estradas marginais vizinhas.
    - Marca `WATER` e `SAND/BANK` na `SurfaceMask`.
 3. **Estradas e trilhas (SDF):**
-   - Suavize o perfil longitudinal de altura (`smooth_profile`) limitando a rampa máxima (ex.: `<= 10–12%` em estradas de carro).
-   - Esculpe o terreno via SDF (`carve_road`: faixa plana `half_flat` + transição `smoothstep` até `half_blend`) e marca `DIRT_ROAD` ou `ASPHALT` na `SurfaceMask`.
-   - Use **Catmull-Rom centrípeta** em splines de estradas/trilhas para evitar laços (*overshoot*) em curvas fechadas.
+   - Suavize o perfil longitudinal (`smooth_profile`) limitando a rampa máxima (`<= 10–12%` em estradas de veículo).
+   - Esculpa via SDF (`carve_road`: faixa plana `half_flat` + `smoothstep` até `half_blend`) e marque a `SurfaceMask`.
+   - Use **Catmull-Rom centrípeta** em splines para evitar laços (*overshoot*) em curvas fechadas.
 4. **Platôs de cidade, construções e áreas de acampamento:**
-   - Nivela cada platô (`carve_obb` / `carve_pad`) com `blend` suave para o terreno natural **antes** de posicionar qualquer estrutura.
-   - Em seguida, re-aplica/preserva a altura das estradas de acesso para não criar degrau na entrada.
+   - Nivela cada platô (`carve_obb` / `carve_pad`) com transição suave **antes** de colocar estruturas; depois preserve a altura das entradas de estrada para evitar degraus.
 5. **Vegetação e props (`MultiMesh`):**
-   - Gerados **por último**, consultando `SurfaceMask`, inclinação (`slope_at`) e distância mínima das estruturas.
+   - Gerados **por último**, respeitando `SurfaceMask`, inclinação (`slope_at`) e distância mínima de estruturas.
 
 ---
 
 ## 3. Regras Contra Buracos, Serrilhado e Z-Fighting
 
-- **NUNCA recorte triângulos da malha do terreno (`cut_ground`) perto de áreas caminháveis:** em grades de `2–4 m`, remover células arranca triângulos grandes e abre buracos fora da área desejada.
-- **Estradas/calçadas sem borda serrilhada nem grama atravessando:**
-  - **Opção A (mais limpa para natureza/cozy):** pintar estradas de terra, clareiras e trilhas diretamente no **shader/splatmap do terreno** (0 z-fighting, 0 degrau, 0 grama atravessando se a vegetação respeitar a máscara).
-  - **Opção B (malha de pista/calçada sobre o terreno):** exigir nivelamento SDF prévio com largura `>= largura_pista + 1 célula`, manter a malha da pista `2–4 cm` acima do terreno **com saia/meio-fio descendo `15–25 cm` para dentro do terreno** (evita frestas laterais) e validar todos os vértices da célula contra a pista.
-- **Lagos e rios sem grama furando a água:**
-  - O fundo do lago/rio precisa ficar claramente abaixo de `water_y` (`bed_y <= water_y - 0.6 m` na área central), com borda de areia/pedra cobrindo a transição até acima do nível da água.
-- **Pisos de interiores e estruturas em terreno inclinado:**
-  - **Com interior caminhável:** o terreno **precisa** estar nivelado pelo platô na altura da porta; o piso interno entra com folga de `2–3 cm` acima da calçada/solo externo e sem recorte destrutivo.
-  - **Apenas decorativo em aclive:** use fundação/embasamento sólido descendo até o ponto mais baixo do terreno sob a base (amostrando centro, 4 cantos e 4 meios de aresta), para o prédio nunca flutuar nem ser engolido pelo morro atrás.
-- **Anti-z-fighting:** superfícies sobrepostas nunca ficam na mesma coordenada `Y`; mantenha separação mínima explícita (`>= 0.015–0.03 m`, ou `polygon_offset`/shader).
+- **Buracos no `HeightMapShape3D` (`@GDScript.NAN`):** tanto o Godot Physics quanto o Jolt suportam nativamente atribuir `NAN` a vértices de um `HeightMapShape3D` para abrir um buraco na colisão. **Porém**, em áreas caminháveis contínuas, **nunca** recorte triângulos grandes da malha (`cut_ground` de 4 m) — isso arranca triângulos fora do retângulo e cria buracos invisíveis (lição do *Cidade Livre*). Só use buraco `NAN` quando visual e colisão forem gerados juntos para um módulo fechado encaixado exatamente no vão.
+- **Estradas, trilhas e clareiras sem grama vazando nem z-fighting:**
+  - **Opção A (ideal para floresta/cozy):** pintar estradas de terra, clareiras e beiras de rio direto no **splatmap/shader do terreno** + usar nós **`Decal`** (com `distance_fade`) para marcas de pneu, poças, manchas de fogueira e trilhas finas — zero z-fighting e zero degrau!
+  - **Opção B (malha de asfalto/calçada sobre o terreno):** nivelamento SDF prévio com largura `>= pista + 1 célula`, malha `2–4 cm` acima do solo **com saia/meio-fio descendo `15–25 cm` para dentro do terreno**, validando todos os vértices da célula contra a pista.
+- **Lagos e rios:** fundo claramente abaixo da lâmina d'água (`bed_y <= water_y - 0.6 m` no centro) e borda de areia/pedra subindo acima de `water_y` para nunca aparecer grama furando o lago.
+- **Estruturas em aclive:** interiores caminháveis exigem terreno nivelado pelo platô; construções apenas decorativas recebem embasamento/fundação descendo até o ponto mais baixo sob os 9 pontos da base (centro + 4 cantos + 4 meios de aresta).
+- **Anti-z-fighting:** superfícies sobrepostas nunca compartilham a mesma coordenada `Y` (mínimo `1.5–3 cm` de separação ou uso de `Decal`/splatmap).
 
 ---
 
 ## 4. Invariantes Obrigatórios de Teste (`--map-test`)
 
-Todo mapa 3D gerado ou editado precisa validar automaticamente:
-1. `0` instâncias de grama/árvore/pedra sobre células `DIRT_ROAD`, `ASPHALT`, `CONCRETE`, `WATER` ou `CAMP_PAD/BUILDING`.
-2. Diferença entre chão visual e colisão (`raycast` em `terrain`) `<= 0.05 m` ao longo de estradas, pontes e entradas de acampamento/cidade.
-3. Inclinação longitudinal de todas as estradas dirigíveis `<= 12–14%`.
-4. Áreas de acampamento com inclinação `<= 8–10%` e livres de obstáculos na caixa de estacionamento.
-5. **Screenshots obrigatórios (`--shots`)** em close de: borda de estrada curva/diagonal, beira de rio/lago, entrada da cidade e clareira de acampamento.
+1. `0` instâncias de grama/árvore/pedra sobre células proibidas na `SurfaceMask`.
+2. Delta entre chão visual e colisão (`raycast` em `terrain`) `<= 0.05 m` ao longo de estradas, pontes e entradas.
+3. Inclinação longitudinal de estradas dirigíveis `<= 12–14%`; áreas de acampamento com inclinação `<= 8–10%`.
+4. **Screenshots obrigatórios (`--shots`)** em close de: borda de estrada curva/diagonal, beira de rio/lago, entrada de cidade e clareira de acampamento.

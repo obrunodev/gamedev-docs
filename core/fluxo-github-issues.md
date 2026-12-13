@@ -1,38 +1,45 @@
-# Fluxo de Trabalho com GitHub Issues e IA
+# Fluxo de Trabalho com GitHub Issues e Context Engineering
 
-Padrão de planejamento, execução e evolução contínua para projetos desenvolvidos em repositórios individuais no GitHub com o Antigravity.
+Padrão de planejamento, gestão de contexto em sessões longas e execução disciplinada em repositórios individuais no GitHub com o Antigravity.
 
 ---
 
 ## 1. Ciclo Padrão de Uma Etapa / Issue
 
-1. **Planejamento e Brainstorm antes de codar:**
-   - Para sistemas grandes ou início de jogo, alinhe arquitetura, contratos de dados e critérios de pronto antes de criar código.
-   - Transforme o plano em issues focadas no GitHub (`gh issue list`), com etiquetas por área (`mapa`, `fisica`, `combate`, `arte`, `ui`, `audio`, `bug`, `ideia`).
-2. **Definição de Pronto explícita em cada issue:**
-   - Toda issue deve terminar com uma seção **"Pronto quando"** listando comportamentos observáveis e quais testes/screenshots precisam passar.
-3. **Execução em branch dedicada:**
-   - Antes de começar, leia a issue completa (`gh issue view N`) e verifique se há issues abertas com etiqueta `bug` na mesma área.
-   - Crie uma branch a partir da `main` (ex.: `etapa/<nome>`, `feat/<nome>` ou `fix/<nome>`).
-4. **Sem desvio de escopo:**
-   - Descobriu um bug lateral ou uma ideia nova no meio da tarefa? Não misture no mesmo diff. Anote e sugira ao usuário abrir uma nova issue (`bug` ou `ideia`).
-5. **Validação antes de encerrar:**
+1. **Planejamento antes de codar:**
+   - Para sistemas grandes ou início de jogo, alinhe escopo, contratos de dados e arquitetura antes de escrever código.
+   - Quebre o trabalho em issues focadas no GitHub (`gh issue list`), com etiquetas por área (`mapa`, `fisica`, `combate`, `arte`, `ui`, `audio`, `bug`, `ideia`).
+2. **Definição de Pronto explícita:**
+   - Toda issue deve ter a seção **"Pronto quando"** com comportamentos verificáveis e quais testes/screenshots precisam passar.
+3. **Branch dedicada por issue:**
+   - Antes de começar, leia a issue completa (`gh issue view N`) e confira bugs abertos na mesma área.
+   - Crie uma branch a partir da `main` (`etapa/<nome>`, `feat/<nome>` ou `fix/<nome>`).
+4. **Zero desvio de escopo:**
+   - Encontrou um bug lateral ou uma ideia nova no meio da tarefa? Não misture no mesmo diff. Registre e sugira abrir uma nova issue (`bug` ou `ideia`).
+5. **Validação fechada antes de encerrar:**
    - Rode `.\Testar.ps1` + modos relevantes da área alterada.
-   - Inspecione screenshots (`--shots`) em qualquer mudança visual/espacial.
-   - Atualize a documentação local do jogo (`docs/` e `GEMINI.md` se mudou contrato/camada/teste).
+   - Inspecione screenshots (`--shots`) para qualquer alteração visual, espacial ou de UI.
+   - Atualize a documentação local do jogo (`docs/` e `GEMINI.md` se mudou contrato, camada ou modo de teste).
 6. **Commit, merge e push sob controle do usuário:**
-   - Só faça commit, merge na `main` ou `git push` quando o usuário pedir/autorizar.
-   - O commit que conclui a issue deve conter `Closes #N` na mensagem (em inglês — o GitHub não fecha automaticamente com `"Fecha #N"`).
+   - Só faça `git commit`, merge na `main` ou `git push` quando o usuário pedir/autorizar.
+   - O commit que encerra a issue leva `Closes #N` na mensagem (em inglês — o GitHub não fecha com `"Fecha #N"`).
 
 ---
 
-## 2. Como Manter `gamedev-docs` Evoluindo
+## 2. Context Engineering em Sessões Longas (Anti-Context Rot)
 
-Cada jogo revela novas armadilhas de engine, física, arte ou fluxo com IA. Para que o próximo jogo não repita o erro:
+Pesquisas sobre agentes de código em tarefas longas mostram que acumular histórico infinito degrada a precisão da IA (*context rot*). Aplique estas práticas em todo projeto:
 
-- **Bug específico do jogo atual** (ex.: missão X precisa do lote Y) → documente no `docs/` ou `GEMINI.md` **do próprio jogo**.
-- **Padrão ou anti-padrão reutilizável** (ex.: regra de colisão do Jolt, shader 2D, contrato de `.glb`, bug de CLI do Godot 4.7) → atualize o guia correspondente em `gamedev-docs` (`core/`, `2d/` ou `3d/`).
-- **Marco importante de um jogo concluído ou grande refatoração** → registre um resumo crítico em `gamedev-docs/licoes-aprendidas/<jogo>.md` separando:
-  - o que funcionou bem (manter),
-  - o que foi remendo (substituir na próxima),
-  - qual regra nova entrou na base.
+- **Trate o contexto como RAM finita:** carregue apenas o `GEMINI.md` local + os 1–2 guias de `gamedev-docs` relevantes para a issue atual. Nunca despeje o projeto inteiro no contexto.
+- **Externalize memória no repositório:** decisões de arquitetura, listas de features e critérios de pronto vivem em arquivos curtos (`docs/`, issues do GitHub e `GEMINI.md`), não apenas na memória do chat.
+- **Fronteiras em 3 camadas no `GEMINI.md` local:** separe explicitamente **Sempre faça / Pergunte antes / Nunca faça**, mantendo o arquivo abaixo de `120–150` linhas e usando exemplos curtos de código em vez de prosa longa.
+- **Divida etapas grandes em sessões limpas:** termine cada sub-etapa deixando o repositório compilando, testes passando e estado claro. Quando a conversa ficar extensa, use `/compact` ou inicie nova sessão lendo a próxima issue.
+- **`GEMINI.md` hierárquico (quando o jogo crescer):** se um subsistema específico (ex.: `scripts/world/` ou `scripts/combat/`) acumular regras próprias, coloque um `GEMINI.md` enxuto dentro daquela pasta — o Antigravity carrega apenas quando atuar lá dentro.
+
+---
+
+## 3. Como Evoluir `gamedev-docs`
+
+- **Regra ou detalhe específico de um único jogo** → vai para o `docs/` ou `GEMINI.md` **do próprio jogo**.
+- **Padrão, armadilha de engine ou melhoria de workflow reutilizável** → atualize o guia correspondente em `gamedev-docs` (`core/`, `2d/` ou `3d/`), preferindo regras objetivas e pequenos trechos *"CERTO vs. ERRADO"*.
+- **Pós-marco / pós-jogo:** adicione ou atualize um post-mortem em `gamedev-docs/licoes-aprendidas/<jogo>.md`.

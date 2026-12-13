@@ -1,66 +1,78 @@
 # 2D: Arte, Animações, VFX e Câmera
 
-Regras para manter alta qualidade visual em 2D (sprites elaborados, animações fluidas, shaders e efeitos) sem que a IA quebre alinhamento, legibilidade ou desempenho.
+Regras validadas na documentação oficial do Godot 4 para manter alta qualidade visual 2D (sprites elaborados, shaders, partículas e fluidez) sem quebrar alinhamento, batching ou desempenho.
 
 ---
 
-## 1. Contrato Obrigatório de Sprites e Animações
+## 1. Contrato Obrigatório de Sprites e Hierarquia Visual
 
-Antes de importar ou gerar qualquer arte 2D, defina e registre no `GEMINI.md` do jogo:
-
+Defina no `GEMINI.md` do jogo desde o dia 1:
 - **Pivô padronizado:**
-  - Personagens/unidades: **centro-inferior (pés)** em `(0, 0)` local do `Node2D`. Isso garante que `y_sort`, sombra no chão, barras de vida e escala de *squash & stretch* funcionem sem deslocamento mágico.
-  - Projéteis: centro geométrico em `(0, 0)`, apontando originalmente para `+X` (direita, `rotation = 0`).
-- **Nomenclatura padrão de animações:** `idle`, `move`, `attack_windup`, `attack`, `cast`, `hit`, `death` (usando `StringName`: `&"idle"`).
+  - Personagens/unidades: **centro-inferior (pés)** em `(0, 0)` local do `Node2D`. Faz `y_sort`, sombra no chão, barras de vida e *squash & stretch* funcionarem sem offsets mágicos.
+  - Projéteis: centro geométrico em `(0, 0)`, apontando originalmente para `+X` (`rotation = 0`).
+- **Nomenclatura padrão de animações (`StringName`):** `&"idle"`, `&"move"`, `&"attack_windup"`, `&"attack"`, `&"cast"`, `&"hit"`, `&"death"`.
 - **Filtro de textura:**
-  - *Pixel art:* `CanvasItem.TEXTURE_FILTER_NEAREST` (e `snap_2d_transforms_to_pixel = true` no `project.godot`).
-  - *Arte ilustrada / vetorial / HD:* `TEXTURE_FILTER_LINEAR_WITH_MIPMAPS` com resolução consistente (evite escalar sprites a `0.15x` ou `4.0x` aleatoriamente).
-- **Nó visual separado do nó lógico:**
+  - *Pixel art:* `CanvasItem.TEXTURE_FILTER_NEAREST` + `snap_2d_transforms_to_pixel = true`.
+  - *Arte ilustrada / HD / vetorial:* `TEXTURE_FILTER_LINEAR_WITH_MIPMAPS` com escala consistente (evite sprites em `0.15x` ou `4x`).
+- **Nó visual filho separado do nó raiz** (nunca dê `scale` ou `flip_h` no nó raiz que segura HUD/hitboxes!):
   ```text
   UnitRoot (Node2D — posição lógica no mundo)
   ├── Shadow (Sprite2D — elipse suave sob os pés)
-  ├── VisualPivot (Node2D — recebe squash/stretch, flip_h, recuo)
-  │   └── BodySprite / Skeleton2D / AnimatedSprite2D
+  ├── VisualPivot (Node2D — squash/stretch, flip, recuo)
+  │   └── BodySprite / AnimatedSprite2D / CanvasGroup (se multi-peças)
   ├── VfxAnchor (Marker2D — peito/centro para impactos e auras)
   ├── WeaponAnchor (Marker2D — origem de projéteis)
-  └── OverheadUI (Node2D/Control — barra de HP/mana/status acima da cabeça)
+  └── OverheadUI (Node2D/Control — barra de HP/mana/status)
   ```
-  **NUNCA** aplique `scale` de animação ou *flip* diretamente no `UnitRoot` (isso vira barras de HP, texto e colisores de ponta-cabeça!).
 
 ---
 
-## 2. Shaders 2D e *Juice* Sem Bugs Clássicos
+## 2. Shaders 2D: `instance uniform` e `CanvasGroup`
 
-- **Armadilha do Material Compartilhado:** no Godot, alterar um `shader_parameter` em um `ShaderMaterial` compartilhado faz **todas** as unidades piscarem em branco ao mesmo tempo!
-  - **Solução:** use `instance uniform` no shader (preferido, mantém batching) ou marque `resource_local_to_scene = true` / `.duplicate()` apenas quando necessário.
-- **Shaders 2D de alto impacto e baixo custo:**
-  - *Hit flash* (branco rápido `60–90 ms` ao levar dano);
-  - *Outline* sutil de seleção/time/raridade;
-  - *Dissolve* por ruído na morte ou teleporte;
-  - Brilho (*glow* via `WorldEnvironment` com `glow_enabled` em Canvas ou aditivo sutil) para magias e críticos.
-- **VFX com orçamento e legibilidade:**
-  - Use `GPUParticles2D` (com `one_shot = true` e pooling ou limpeza segura via sinal `finished`).
-  - Em combates com muitas unidades, **nunca** cubra o campo inteiro com partículas opacas grandes: priorize *silhueta clara*, sombras sob os pés, projéteis de alto contraste e efeitos curtos/nítidos.
-- **Micro-feedback (*juice*) controlado:**
-  - *Squash & stretch* rápido no ataque/salto via `Tween` em `VisualPivot` (sempre matando o `Tween` anterior antes de iniciar outro para não acumular distorção!).
-  - *Hitstop* curto (`20–50 ms` em golpes críticos, nunca abusar em auto-battler frenético).
-  - *Screen shake* com decaimento suave e opção de desligar em `GameSettings` (acessibilidade).
-  - Números de dano flutuantes em **pool** com leve espalhamento horizontal para não empilharem ilegíveis.
+- **Armadilha do Material Compartilhado:** chamar `material.set_shader_parameter()` num `ShaderMaterial` compartilhado faz **todas** as unidades piscarem em branco juntas!
+- **Solução oficial no Godot 4 (`instance uniform` em `canvas_item`):** suportado nativamente em 2D! Mantém batching e evita duplicar materiais:
+  ```glsl
+  shader_type canvas_item;
+  instance uniform float flash_amount : hint_range(0.0, 1.0) = 0.0;
 
----
-
-## 3. Câmera 2D e Resolução
-
-- **Configuração padrão recomendada (`project.godot`):**
-  - `window/stretch/mode = "canvas_items"`
-  - `window/stretch/aspect = "expand"` (mantém nitidez e aproveita telas 16:9, 16:10 e ultrawide sem esticar) ou `"keep"` se o enquadramento do tabuleiro precisar ser fixo.
-- **Evitar *jitter*:** mova a `Camera2D` no mesmo ciclo de atualização do alvo (`_physics_process` ou `_process` consistente) e use amortecimento exponencial independente do FPS: `lerp(a, b, 1.0 - exp(-speed * delta))`.
-- **Limites da câmera:** configure `limit_left/right/top/bottom` a partir do retângulo real do mapa/arena, nunca hardcoded.
+  void fragment() {
+      vec4 tex = texture(TEXTURE, UV);
+      COLOR = vec4(mix(tex.rgb, vec3(1.0), flash_amount), tex.a);
+  }
+  ```
+  ```gdscript
+  # Altera apenas ESTA unidade sem afetar as demais
+  sprite.set_instance_shader_parameter(&"flash_amount", 1.0)
+  ```
+- **Personagens compostos (múltiplas peças/equipamentos/Skeleton2D) — `CanvasGroup`:**
+  - Quando uma unidade tem corpo + armadura + arma como sprites separados, aplicar opacidade ou *outline* em cada sprite gera costuras visíveis nas sobreposições.
+  - Agrupe as peças sob um **`CanvasGroup`** para renderizá-las como uma única textura antes do shader de *outline*/dissolve/fade.
+  - **Cuidado de performance:** cada `CanvasGroup` usa um buffer intermediário e quebra o *2D batching* — use apenas onde realmente há multi-peças com shader unificado, nunca em dezenas de props simples.
 
 ---
 
-## 4. Validação Visual Obrigatória (`--shots`)
+## 3. Partículas, Batching, *Juice* e Interpolação 2D
 
-Sempre que alterar sprites, animações, shaders ou VFX:
-- Capture screenshots em: estado de repouso (`idle`), meio de combate intenso (múltiplas habilidades + números de dano), morte/dissolve e duas proporções (`1280×720` e ultrawide ou `1920×1080`).
-- Inspecione visualmente as imagens: confira se nenhuma unidade está flutuando fora da sombra, se nenhum `ShaderMaterial` afetou unidades erradas e se barras de vida/status permanecem legíveis sobre os efeitos.
+- **2D Batching automático:** o Godot 4 agrupa desenhos sequenciais que compartilham textura e material. Evite alternar materiais/shaders diferentes desnecessariamente entre irmãos no mesmo nível.
+- **`GPUParticles2D` vs. `CPUParticles2D`:**
+  - `GPUParticles2D` é o padrão recomendado para efeitos pesados (magias, fogo, auras, chuva), sempre com `one_shot = true` + pool ou limpeza via sinal `finished`.
+  - **Nota de interpolação:** com **2D Physics Interpolation** ligada (`physics/common/physics_interpolation = true`), corpos e nós em `_physics_process` ficam lisos em monitores 120–240 Hz, mas `GPUParticles2D` não recebe a mesma interpolação de física de `CPUParticles2D`. Para rastro acoplado a corpo físico em alta taxa, avalie `CPUParticles2D` ou atualização em `_process`.
+  - **Ao reutilizar um nó do pool ou teleportar:** chame `reset_physics_interpolation()`.
+- **Legibilidade em batalhas intensas:** priorize silhueta forte, sombras no chão, projéteis de alto contraste e efeitos curtos/nítidos (nunca nuvens opacas escondendo barras de vida).
+- ***Juice* controlado:**
+  - *Squash & stretch* via `Tween` em `VisualPivot` (sempre mate o `Tween` anterior antes de iniciar outro).
+  - *Hitstop* breve (`20–50 ms` em críticos) e *screen shake* amortecido com opção de desligar em `GameSettings`.
+  - Números de dano flutuantes em **pool** com leve espalhamento horizontal.
+
+---
+
+## 4. Múltiplas Resoluções e Câmera 2D
+
+- **Configuração oficial recomendada (`project.godot`):** defina uma resolução base clara (ex.: `1920×1080` ou `1280×720`), `window/stretch/mode = "canvas_items"` e `window/stretch/aspect = "expand"` (aproveita ultrawide sem barras pretas) ou `"keep"` (se o enquadramento do tabuleiro precisar ser fixo).
+- **Câmera sem *jitter*:** amortecimento exponencial independente de FPS (`lerp(a, b, 1.0 - exp(-speed * delta))`) e `limit_left/right/top/bottom` derivados do retângulo real da arena.
+
+---
+
+## 5. Validação Visual Obrigatória (`--shots`)
+
+Capture screenshots em: repouso (`idle`), meio de combate intenso (habilidades + `instance uniform` hit-flash em 1 unidade só + números de dano), morte/dissolve e duas proporções (`1280×720` e `1920×1080`). Inspecione todas as imagens geradas antes de concluir.

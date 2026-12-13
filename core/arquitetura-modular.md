@@ -1,31 +1,33 @@
 # Arquitetura Modular no Godot 4.7
 
-Como estruturar um jogo para que tanto humanos quanto agentes de IA consigam evoluir features sem criar arquivos gigantes nem acoplamentos frágeis.
+Baseada nas *Best Practices* oficiais do Godot 4 e nas lições aprendidas com IA. O foco é manter acoplamento baixo, coesão alta e arquivos enxutos.
 
 ---
 
-## 1. O Equilíbrio Certo: Cenas (`.tscn`) + Dados (`Resource`) + Código (`.gd`)
+## 1. O Equilíbrio Certo: `.tscn` + `Resource` + `RefCounted` + `.gd`
 
 Evite os dois extremos:
-- **Extremo A ("tudo no Inspector à mão"):** difícil para a IA inspecionar, versionar e reproduzir.
-- **Extremo B ("100% código numa única cena `main.tscn`"):** gera scripts de 2.000–4.700 linhas cheios de coordenadas hardcoded e matemática manual de primitivas (lição direta do *Cidade Livre*).
+- **Extremo A ("tudo no Inspector à mão"):** opaco para versionamento e difícil para a IA manter.
+- **Extremo B ("100% código numa única cena `main.tscn`"):** produz monolitos de 2.000–4.700 linhas cheios de coordenadas mágicas (lição do *Cidade Livre*).
 
-**Regra recomendada no Godot 4.7:**
-1. **Cenas pequenas e modulares (`.tscn`)** para entidades reutilizáveis (personagens, unidades, veículos, props, peças de acampamento, painéis de UI). Em Godot 4, `.tscn` é texto legível, fácil de revisar em `git diff` e permite compor visual + colisão + pontos de âncora (`Marker2D` / `Marker3D`) no mesmo lugar.
-2. **`Resource` tipado (`.tres` ou JSON validado em `Resource`)** para conteúdo e balanceamento (heróis, habilidades, itens, ondas, veículos, receitas, biomas). Nunca espalhe tabelas de balanceamento dentro de `if/match` em scripts de lógica.
-3. **Scripts focados (`.gd`)** para sistemas, regras de negócio, máquinas de estado e geração procedural.
+**Regra oficial do Godot 4 para escolher o tipo certo:**
+1. **`Node` / Cena modular (`.tscn`):** apenas quando o elemento precisa estar na árvore de cenas (posição 2D/3D, renderização, colisão, áudio espacial, UI, ciclo `_process`).
+2. **`Resource` (`.tres` ou JSON validado em `Resource`):** para dados compartilháveis e configuráveis (heróis, habilidades, itens, ondas, veículos, biomas, receitas).
+3. **`RefCounted` (classe GDScript leve):** para lógica pura e estado em runtime que **não** precisa de presença espacial na cena (ex.: `Stat`, `StatModifier`, `StatusEffectInstance`, motor de simulação tática, gerador de mapa). Evita inflar a `SceneTree`.
 
 ---
 
-## 2. Limite de Tamanho e Responsabilidade Única
+## 2. Composição Sobre Herança e Limite de Tamanho
 
-- **Meta por arquivo:** `150–500` linhas.
-- **Alerta amarelo:** `> 700` linhas — antes de adicionar outra feature no arquivo, avalie extrair um submódulo.
-- **Alerta vermelho:** `> 1.000` linhas — refatore dividindo por responsabilidade (ex.: *dados* vs *construtor* vs *comportamento* vs *renderização*).
-- **Proibido misturar:**
-  - lógica de simulação/regras dentro de código de UI;
-  - lógica de testes dentro de `main.gd` (testes vivem exclusivamente em `scripts/tools/`);
-  - geração de geometria 3D misturada com lógica de IA/missão/economia.
+- **Prefira composição por componentes** a árvores profundas de herança (`Entity → LivingEntity → Humanoid → CombatHumanoid → ...`).
+  - Exemplo: um ator compõe nós/objetos pequenos com responsabilidade única: `HealthComponent`, `StatusHandler`, `HitboxComponent`, `InteractionComponent`.
+- **Meta de tamanho por script:** `150–500` linhas.
+  - **> 700 linhas:** alerta amarelo — avalie extrair submódulo antes de crescer mais.
+  - **> 1.000 linhas:** refatore separando *dados*, *construção*, *comportamento* e *apresentação*.
+- **Separação rígida proibindo misturar:**
+  - lógica de regras/combate dentro de código de UI;
+  - código de testes dentro de `main.gd` (testes vivem exclusivamente em `scripts/tools/`);
+  - geração geométrica 3D misturada com lógica de IA, missões ou economia.
 
 ---
 
@@ -33,48 +35,59 @@ Evite os dois extremos:
 
 ```text
 <jogo>/
-├── GEMINI.md               # Regras locais enxutas do jogo
+├── GEMINI.md               # Regras locais enxutas do jogo (< 120 linhas)
 ├── project.godot
 ├── Testar.ps1 / Testar.sh  # Runner único de validação CLI
-├── assets/                 # Modelos .glb, sprites, fontes, áudio (organizados por tipo)
+├── assets/                 # Modelos .glb, sprites, fontes, áudio
 ├── data/                   # Resources .tres / JSONs de conteúdo e balanceamento
-├── docs/                   # GDD, arquitetura local e decisões específicas deste jogo
-├── scenes/                 # Cenas modulares (.tscn) organizadas por domínio
+├── docs/                   # GDD, arquitetura local e decisões específicas
+├── scenes/                 # Cenas modulares (.tscn) por domínio
 └── scripts/
-    ├── core/               # Events, GameSettings, SaveSystem, SpatialGrid, utilitários
-    ├── systems/            # Sistemas de domínio (combate, clima, economia, mapa...)
-    ├── entities/           # Scripts de atores, unidades, veículos, props
+    ├── core/               # Events, GameSettings, SaveSystem, SpatialGrid
+    ├── data/               # Definições de classes Resource (UnitData, VehicleData...)
+    ├── systems/            # Sistemas de domínio (simulação, clima, mapa, economia)
+    ├── components/         # Componentes reutilizáveis (Health, Interaction, Inventory)
+    ├── entities/           # Scripts enxutos de atores, veículos e props
     ├── ui/                 # HUD, menus, componentes visuais desacoplados
-    └── tools/              # TestRunner e suítes automatizadas (nunca importados no jogo normal)
+    └── tools/              # TestRunner e suítes automatizadas (nunca no jogo normal)
 ```
 
 ---
 
-## 4. Desacoplamento, Sinais e Máquinas de Estado
+## 4. Desacoplamento: Sinais, `%UniqueNames`, Injeção e Autoloads
 
-- **Chame para baixo, sinalize para cima:** o nó pai mantém referências tipadas dos filhos e chama métodos neles; filhos emitem sinais tipados para avisar o pai.
-- **Nunca use caminhos frágeis** como `get_node("../../HUD/LifeBar")`. Injete dependências (`setup(...)`) ou use um sinal no autoload `Events`.
-- **Autoloads mínimos:** mantenha apenas globais genuinamente transversais (ex.: `Events`, `GameSettings`, `AudioManager`). Não transforme autoload em "depósito de variáveis globais" do gameplay.
-- **Máquina de estados explícita (`enum State`):** qualquer ator, UI complexa ou fluxo de tela deve ter estados explícitos com função única de transição (`_enter_state(next: State)`) que limpa o estado anterior antes de ativar o próximo. Evite múltiplos booleans concorrentes (`is_driving`, `is_sitting`, `is_in_menu`, `is_dead`).
+- **Chame para baixo, sinalize para cima:**
+  ```gdscript
+  # CERTO: pai injeta/chama filho; filho emite sinal para cima
+  signal health_depleted
+  @onready var sprite: Sprite2D = %BodySprite
+
+  # ERRADO: caminho relativo frágil ou busca cega na árvore
+  var hud = get_node("../../../HUD/HealthBar")
+  ```
+- **Unique Node Names (`%Nome`) ou `@export`:** use `%` para acessar nós internos estáveis da própria cena — nunca caminhos longos que quebram ao reorganizar hierarquias.
+- **Injeção de Dependência (`setup(...)`):** faça sub-cenas funcionarem de forma independente. Se um filho precisa de uma referência externa (ex.: mapa, pool de projéteis), o pai injeta explicitamente.
+- **Autoloads com parcimônia (regra oficial do Godot):**
+  - Evite o anti-padrão de "God Managers" globais para tudo. Se um recurso/som/estado pertence a uma cena ou subárvore (ex.: `AudioStreamPlayer` de uma moeda ou porta), deixe-o **local** naquela subárvore.
+  - Reserve Autoloads para estado genuinamente transversal que sobrevive a trocas de cena (`Events`, `GameSettings`, `SaveSystem`, `SceneTransition`).
+- **Máquina de estados explícita (`enum State`):** evite múltiplos booleans concorrentes (`is_driving`, `is_sitting`, `is_in_menu`). Use função única de transição `_enter_state(next: State)` que encerra o estado anterior antes de ativar o próximo.
 
 ---
 
 ## 5. Saves Atômicos e Seguros
 
-Todo sistema de persistência (`SaveSystem` / `Profiles`) deve seguir estas regras:
-1. **Escrita atômica:** grave em `<arquivo>.tmp`, faça `flush`/feche, copie o arquivo válido anterior para `<arquivo>.bak` e renomeie `.tmp` → `<arquivo>`. Nunca sobrescreva o save real diretamente.
-2. **Versionamento de schema:** inclua `"version": 1` no topo do JSON/Resource e migre versões antigas ao carregar.
-3. **Leitura defensiva:** valide tipos e valores padrão para cada campo (trate campo ausente, `null` ou tipo errado sem crashar; se corrompido, tente `.bak` e renomeie o corrompido para `.corrompido`).
-4. **Isolamento total em testes:** testes automatizados **nunca** escrevem no arquivo real do jogador — usam caminho temporário com PID (`user://test_save_<pid>.json`) e apagam ao encerrar.
+1. **Escrita atômica:** grave em `<arquivo>.tmp`, feche, copie o válido anterior para `<arquivo>.bak` e renomeie `.tmp` → `<arquivo>`. Nunca sobrescreva o save real diretamente.
+2. **Versionamento de schema:** inclua `"version": 1` e função de migração ao carregar.
+3. **Leitura defensiva:** valide tipos e valores padrão para cada campo; se corrompido, tente `.bak` e renomeie o corrompido para `.corrompido`.
+4. **Isolamento em testes:** testes automatizados usam arquivos isolados por PID (`user://test_save_<pid>.json`) e apagam ao encerrar — nunca tocam no save real do jogador.
 
 ---
 
-## 6. Desempenho por Design (Sem Otimização Prematura Cega)
+## 6. Desempenho, Interpolação e Threads
 
-- **Hot paths (`_process` / `_physics_process` de muitas entidades):**
-  - Zero `get_node()` / `find_child()` por quadro.
-  - Zero alocação de `Array`/`Dictionary` temporário por quadro em loops de dezenas/centenas de entidades (reutilize buffers e `SpatialGrid`).
-- **Trabalho pesado em segundo plano (`WorkerThreadPool`):**
-  - **Fase 1 (thread):** apenas cálculos puros de CPU (heightmap, arrays de malha, empacotamento de dados). **Nunca** crie `Node`, acesse `get_tree()` ou suba textura/malha GPU dentro da thread.
-  - **Fase 2 (main thread):** apenas anexe os resultados prontos respeitando um orçamento por quadro (ex.: `<= 4 ms/frame`).
-- **Desmontagem limpa (streaming / troca de cena):** tudo que um chunk ou fase registra em sistemas centrais precisa ser removido ao descarregar (valide com teste de `0 órfãos`).
+- **Physics Interpolation (2D e 3D):** ative `physics/common/physics_interpolation = true` para movimento suave em monitores 120–240 Hz mantendo física em taxa fixa (60 Hz). **Regra crítica:** ao teleportar um ator/câmera ou tirar uma entidade do pool, chame `node.reset_physics_interpolation()` para evitar "risco/arrasto" visual de um ponto a outro!
+- **Hot paths (`_physics_process` de muitas entidades):** zero `get_node()` / `find_child()`, zero alocação de `Array`/`Dictionary` temporário por quadro (reutilize buffers e `SpatialGrid`).
+- **Trabalho pesado (`WorkerThreadPool`):**
+  - **Fase 1 (thread):** apenas cálculos puros de CPU (relevo, arrays de malha, dados). **Nunca** crie `Node`, acesse `get_tree()` ou suba textura/malha GPU dentro da thread.
+  - **Fase 2 (main thread):** anexe resultados respeitando orçamento por quadro (`<= 4 ms/frame`).
+- **Desmontagem limpa:** tudo registrado por uma cena/chunk precisa ser removido ao descarregar (`0` órfãos validado em teste).

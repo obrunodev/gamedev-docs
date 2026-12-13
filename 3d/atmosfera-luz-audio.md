@@ -1,59 +1,65 @@
-# 3D: Atmosfera, Iluminação e Áudio Espacial
+# 3D: Atmosfera, Iluminação e Áudio Interativo
 
-Padrões para ciclo dia/noite, clima/neblina e design sonoro imersivo (especialmente em jogos *cozy* de exploração/acampamento), mantendo alto desempenho.
-
----
-
-## 1. Ciclo Dia/Noite Sem Travamentos
-
-- **Fonte única de tempo (`WorldLighting` / `TimeOfDay`):** mantém `hour` (`0.0..24.0`), `day_count` e `time_scale`, interpolando suavemente por keyframes (amanhecer, manhã, meio-dia, entardecer, anoitecer, madrugada):
-  - orientação, cor e energia do `DirectionalLight3D` (sol de dia, lua suave azulada à noite — desligar sombra quando abaixo do horizonte para evitar luz vazando por baixo do terreno!);
-  - cores do `ProceduralSkyMaterial` (topo, horizonte, chão);
-  - cor e densidade da neblina (`fog_light_color`, `fog_density`), que ajuda tanto na atmosfera *cozy* quanto a esconder o fim da distância de desenho;
-  - `ambient_light_energy` (nunca deixe a noite 100% preta `0.0` — mantenha leitura mínima suave azul-escura para o jogador se orientar e destacar a luz quente da fogueira/trailer).
-- **NUNCA reconstrua chunks/malhas ao mudar de dia para noite:**
-  - Use um material compartilhado para emissões noturnas (`glow_night_material` com `emission_energy_multiplier` interpolado por `WorldLighting`).
-  - Use um **pool curto de luzes reais** (ex.: 8–16 `OmniLight3D`/`SpotLight3D` próximos ao jogador para fogueira, lanterna, faróis e interior do trailer). Ative sombras apenas na luz principal mais importante (ex.: sol ou fogueira próxima), mantendo luzes secundárias com `shadow_enabled = false`.
-- **Isolamento de `Environment`:** cenas de teste/galeria criam seu próprio `Environment` local para não corromper o `WorldEnvironment` do mundo principal.
+Padrões oficiais do Godot 4.7 para ciclo dia/noite, iluminação *cozy* performática e design sonoro adaptativo com os recursos nativos de áudio interativo.
 
 ---
 
-## 2. Áudio em Godot 4.7: Barramentos e Armadilha do `AudioStreamPlayer3D`
+## 1. Ciclo Dia/Noite e Iluminação *Cozy*
 
-- **Estrutura de barramentos desde o dia 1 (`default_bus_layout.tres` ou configurado no boot):**
-  - `Master` (com `AudioEffectLimiter` para nunca estourar/clipar)
-    - `SFX` (com `AudioEffectLimiter` + limite de rajada para o mesmo som não empilhar 20× no mesmo frame)
-    - `Ambience` (com `AudioEffectLowPassFilter` opcional que fecha suavemente quando o jogador entra no carro/trailer/barraca!)
+- **Fonte única de tempo (`WorldLighting` / `TimeOfDay`):** controla `hour` (`0.0..24.0`), `day_count` e interpola keyframes (amanhecer, manhã, meio-dia, entardecer, anoitecer, madrugada):
+  - `DirectionalLight3D` (sol de dia; lua suave azulada à noite — desligue sombra quando o astro estiver abaixo do horizonte para evitar luz vazando por baixo do terreno!);
+  - `ProceduralSkyMaterial` + `fog_light_color`/`fog_density` (neblina suave dá atmosfera *cozy* e disfarça `visibility_range_end`);
+  - `ambient_light_energy` (nunca deixe a noite `0.0` absoluta — mantenha leitura azul-escura suave para destacar o contraste quente da fogueira, lanterna e interior do trailer).
+- **Escolha de GI e Tonemapping para mundos estilizados:**
+  - Para mundo aberto com ciclo dia/noite dinâmico e estilo cartunesco/Roblox-like: **Sky ambient + DirectionalLight + neblina + pool curto de luzes locais** entrega visual excelente com altíssimo FPS (reserve `SDFGI`/`VoxelGI` só se realmente precisar de luz indireta rebatida dinâmica, e `LightmapGI` apenas para níveis/interiores estáticos).
+  - Ajuste o `tonemap_mode` (*Filmic* ou *ACES* suave) e desative auto-exposição agressiva se quiser paleta controlada e acolhedora.
+- **`AreaLight3D` (Godot 4.7):** excelente para iluminação retangular suave de janelas, teto de trailer ou vitrine da cidade, substituindo vários `OmniLight3D` empilhados — use com parcimônia apenas em pontos focais pelo custo computacional.
+- **NUNCA reconstrua chunks ao mudar de dia para noite:**
+  - Alterne emissão de janelas/postes/faróis via material compartilhado (`glow_night_material`).
+  - Use um **pool curto de luzes reais** (8–16 `OmniLight3D`/`SpotLight3D` próximos ao jogador, com `distance_fade` ligado e sombras apenas na luz focal principal).
+- **Isolamento de `Environment`:** cenas de teste/galeria usam `Environment` próprio para não corromper o mundo principal.
+
+---
+
+## 2. Áudio Nativo do Godot 4.3–4.7 (Use Antes de Codar Crossfades Manuais)
+
+O Godot 4.7 oferece três recursos oficiais que resolvem quase toda a camada sonora de um jogo *cozy*:
+
+1. **`AudioStreamRandomizer`** (anti-fadiga sonora):
+   - Agrupa variações de passos, galhos, grilos, animais ou cliques com `playback_mode = RANDOM_NO_REPEATS` e variação automática de `pitch` e `volume`.
+2. **`AudioStreamSynchronized`** (ambientes em camadas e música por *stems*):
+   - Toca múltiplos streams **perfeitamente sincronizados no mesmo milissegundo** (ex.: camada vento + camada chuva + camada rio + camada grilos). Basta modular o volume de cada camada conforme bioma/clima/hora!
+3. **`AudioStreamInteractive`** (música adaptativa com tabela de transições):
+   - Gerencia clipes musicais (cidade, estrada, floresta de dia, acampamento à noite) com regras de transição (`add_transition`: imediata, próximo compasso ou fim do clipe) acionadas via `playback.switch_to_clip_by_name(&"camp_night")`.
+
+---
+
+## 3. Barramentos, Efeito "Dentro do Trailer" e Armadilha do `AudioStreamPlayer3D`
+
+- **Barramentos padrão (`default_bus_layout.tres`):**
+  - `Master` (com `AudioEffectLimiter` para zero clipping)
+    - `SFX` (com `AudioEffectLimiter` + limite de rajada)
+    - `Ambience` (com **`AudioEffectLowPassFilter`** suavemente ativado quando o jogador entra no carro, trailer ou barraca — cria instantaneamente a sensação *cozy* de abrigo sob chuva/vento!)
     - `Music`
     - `UI`
-- **Armadilha real do `AudioStreamPlayer3D` (lição do *Cidade Livre*):**
-  - Em setups com `SubViewport` (tela dividida ou câmera dedicada fora do viewport raiz), `AudioStreamPlayer3D` pode ficar completamente mudo (`-200 dB`) se não houver `Camera3D` / `AudioListener3D` ativo no viewport onde o som foi colocado.
-  - **Soluções seguras:**
-    - Para single-player com `Camera3D` no viewport raiz: valide explicitamente em teste real que há `AudioListener3D` ativo e que o pico no `AudioServer` é `> -60 dB`.
-    - Para tela dividida ou controle fino de orçamento: use **pool fixo de `AudioStreamPlayer`** roteados em sub-barramentos estéreo com `AudioEffectPanner` + atenuação calculada pela distância/ângulo ao ouvinte mais próximo.
+- **Armadilha do `AudioStreamPlayer3D` em setups com `SubViewport` (lição do *Cidade Livre*):**
+  - Sem `Camera3D`/`AudioListener3D` ativo no viewport raiz, `AudioStreamPlayer3D` pode renderizar mudo (`-200 dB`).
+  - Em single-player padrão (câmera no viewport raiz), valide em teste real que há `AudioListener3D` ativo e pico real `> -60 dB` no `AudioServer`. Em tela dividida/SubViewports, prefira pool fixo de `AudioStreamPlayer` em sub-barramentos estéreo com `AudioEffectPanner`.
 
 ---
 
-## 3. Atmosfera *Cozy* e Eventos Sonoros Raros (Diretor de Ambiente)
+## 4. Diretor de Eventos Sonoros Raros (`AmbienceDirector`)
 
-Em jogos de acampamento e vida nômade, o áudio carrega grande parte da imersão — especialmente à noite:
-
-1. **Camadas contínuas com crossfade suave** (baseadas em `SurfaceMask`/bioma + hora + clima):
-   - *Vento / folhas* (aumenta na floresta e em altitude);
-   - *Água / rio* (volume proporcional à distância até a célula `WATER` mais próxima);
-   - *Cidade / movimento distante* (apenas perto de área urbana, cai de madrugada);
-   - *Grilos noturnos* (apenas à noite e perto de mata/campo);
-   - *Chuva* (troca de timbre ou aplica *low-pass* + som de gotas no teto/lona quando o jogador está dentro do carro/trailer/barraca!).
-2. **Eventos pontuais raros (`AmbienceDirector`):**
-   - Sons sutis (coruja distante, lobo/animal longe, galho estalando, passos raros na mata fora do alcance visual à noite) **NUNCA** devem ser disparados por `randf() < 0.001` solto no `_process`.
-   - Modele cada tipo de evento como uma regra com:
-     - `min_cooldown_sec` e `max_cooldown_sec` (ex.: passos raros: `180–420 s`, só entre `22:00` e `04:30`, apenas em bioma floresta e com motor desligado);
-     - `min_dist` e `max_dist` do jogador (para soar posicional, fora do campo imediato, sem assustar artificialmente colado na orelha);
-     - `priority` / trava global para nunca disparar dois eventos raros simultâneos.
+Para sons pontuais raros à noite (coruja distante, animal longe, galho estalando, passos sutis na mata fora do campo de visão):
+- **NUNCA** dispare por `randf() < 0.001` cru no `_process` (toca em rajadas artificiais e quebra a imersão).
+- Modele cada evento como regra com:
+  - `min_cooldown_sec` / `max_cooldown_sec` (ex.: passos raros `180–420 s`, só entre `22:00` e `04:30`, em bioma floresta e com motor desligado);
+  - `min_dist` e `max_dist` do jogador (posicional e sutil, nunca colado na orelha);
+  - trava global impedindo dois eventos raros simultâneos.
 
 ---
 
-## 4. Como Validar
+## 5. Como Validar
 
-- `--lighting-test --shots=PASTA`: avança o relógio para `06:30` (amanhecer), `12:00` (meio-dia), `18:00` (entardecer) e `23:00` (noite com fogueira/farol), salvando fotos para inspeção visual de contraste, neblina e emissão noturna.
-- `--sound-test`: testa em headless (lógica de cooldown de eventos raros, crossfade de bioma, filtro interno/externo, limites de rajada) e, com janela, valida pico real no `AudioServer` sem clipping (`<= 0 dB`).
+- `--lighting-test --shots=PASTA`: captura `06:30`, `12:00`, `18:00` e `23:00` (com fogueira/farol/trailer) para inspeção visual de contraste, neblina e emissão.
+- `--sound-test`: testa em headless cooldowns de eventos raros, crossfade de camadas sincronizadas e filtro interno/externo; com janela, valida pico real no `AudioServer` sem clipping (`<= 0 dB`).
