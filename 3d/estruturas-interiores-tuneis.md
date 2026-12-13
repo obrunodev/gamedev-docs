@@ -25,7 +25,11 @@ O erro de "parede visual fechada, mas passável" acontece quando malha visual e 
   1. Esculpa uma **trincheira aberta** no heightmap até o nível da pista/piso interno (ou, se necessário, abra um vão exato com `@GDScript.NAN` na colisão sincronizado com a malha visual).
   2. Encaixe um **módulo 3D fechado autossuficiente** (piso + paredes laterais + teto em `BoxShape3D` + portais nas duas bocas — visual e colisão juntos).
   3. Cubra o topo da trincheira com **malhas de morro/rocha sólidas** sobrepondo as bordas da trincheira. A entrada fica 100% aberta e toda parede é garantidamente intransponível.
-- **Jeito certo para Ponte:** o rio/vale passa livre por baixo; a ponte é um módulo único com tabuleiro (`terrain`), guarda-corpos (`world_solid`), pilares descendo abaixo do leito e cabeceiras alinhadas à estrada (`dy <= 0.02 m`).
+- **Jeito certo para Ponte (sem *z-fighting* nas cabeceiras):**
+  1. O rio/vale passa livre por baixo; a ponte é um módulo único com tabuleiro (`terrain`), guarda-corpos (`world_solid`) e pilares descendo abaixo do leito.
+  2. **Rebaixe o heightmap sob 100% da projeção do tabuleiro** (`>= 0.15–0.35 m` abaixo de `BRIDGE_DECK_Y`, incluindo as bordas extremas) — nunca deixe vértices do terreno na mesma cota do tabuleiro sob as pontas da ponte, senão a grade do terreno cria triângulos piscantes na entrada.
+  3. **Transição com rampa sólida curta (`3–5°`):** eleve o tabuleiro ~`0.02 m` (visual + colisão juntos) e feche cada cabeceira com uma rampa inclinada curta mergulhando na estrada plana — sem degrau, sem fresta e com ângulo diedro nítido (zero coplanaridade).
+  4. **Guarda-corpos sem faces coplanares:** embuta meios-fios no tabuleiro e faça os postes terminarem claramente acima (`+5–6 cm`) ou dentro do corrimão superior — nunca na mesma cota `Y`.
 
 ---
 
@@ -47,4 +51,5 @@ O erro de "parede visual fechada, mas passável" acontece quando malha visual e 
 
 - **Paredes intransponíveis:** raycasts de dentro para fora contra todas as paredes de túneis, casas e trailers → **100% precisam colidir**.
 - **Portais livres:** sweeps de cápsula através de toda porta, boca de túnel e ponte → **100% precisam passar sem bloqueio**.
+- **Cabeceira de ponte sem coplanaridade:** validar via `check()` que `terrain.height_at()` sob as bordas do tabuleiro da ponte fique estritamente abaixo de `deck_y - 0.10 m`.
 - **Screenshots (`--shots`):** entrada de túnel/ponte, vista interna olhando para a porta e vista externa conferindo encaixe com o terreno.

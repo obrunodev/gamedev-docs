@@ -45,9 +45,14 @@ Todo asset `.glb` importado (ou cena `.tscn` wrapper) **deve** obedecer a este c
 - **Paleta e *roughness*:** evite cores puras neon em natureza (`Color(0, 1, 0)`). Use tons naturais/quentes e `roughness` alto (`0.8–0.95`) em madeira, terra, grama e lona; reserve brilho (`0.15–0.35`) para água, vidro e lataria.
 - **Silhueta atrás de árvores/paredes (Godot 4.5+):** use o **Stencil Buffer** nativo para destacar o personagem atrás de folhagem densa sem precisar deixar árvores transparentes.
 - **Letreiros (`Label3D`):** afaste o texto `>= 0.05–0.12 m` da placa para eliminar *z-fighting* e ajuste `pixel_size` proporcional à placa.
+- **Anti-*z-fighting* em modelos procedurais e de blocos (`BoxMesh` / `SurfaceTool`):**
+  - **Zero faces *same-facing* coplanares:** peças acopladas (cabelo/cabeça, cinto/tronco, alça/bolso, poste/corrimão, pé/grelha) devem ter degrau mínimo `>= 1 cm` em avatares/props e `>= 1.5–2 cm` em estruturas.
+  - **Cantos em L e molduras (decks, guarda-corpos, bordas):** encurte a peça perpendicular para topar sem sobrepor o canto, ou rebaixe a moldura `>= 1.2 cm` abaixo da superfície do piso.
+  - **Junções e cruzamentos:** use raios distintos em tubos que se encontram (quadro de bicicleta, hastes de barraca), desloque levemente a altura em cruzamentos (arcos de iglu, cabos diagonais de varal) e nunca gere duas instâncias idênticas no ponto compartilhado (ex.: lâmpada central de varal em X ou mourão de canto de cerca).
+  - **Espessura real em abas/lonas:** nunca emita dois *quads* frente/verso nos mesmos vértices (`0 mm` de espessura); dê espessura física `>= 2 cm`.
 
 ---
 
 ## 4. Como Validar
 
-- **Galeria de Assets (`--gallery=PASTA`):** cena isolada com grade de `1 m` no chão instanciando jogador, veículos, barraca, árvores e props lado a lado com fotos frontais e laterais — revela imediatamente escala errada, pivô flutuando (`y != 0`), frente invertida (`+Z` vs `-Z`) ou collider desalinhado.
+- **Galeria de Assets (`--gallery=PASTA`):** cena isolada com grade de `1 m` no chão instanciando jogador, veículos, barraca, árvores e props lado a lado com fotos frontais e laterais — revela imediatamente escala errada, pivô flutuando (`y != 0`), frente invertida (`+Z` vs `-Z`), *z-fighting* entre peças acopladas ou collider desalinhado. Adicione `check()` de regressão para folgas críticas (ex.: cabeça vs. cabelo).
