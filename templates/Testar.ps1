@@ -17,12 +17,18 @@
     Roda checagem rápida + modo "smoke" salvando screenshots.
 
 .EXAMPLE
+    .\Testar.ps1 -Importar
+    Força a sincronização de UIDs e cache de classes (--headless --editor --import --quit) antes da checagem rápida.
+
+.EXAMPLE
     .\Testar.ps1 todos -Fotos C:\temp\fotos
     Roda a suíte completa definida em "todos".
 #>
 param(
     [string[]]$Modos = @(),
-    [string]$Fotos = ""
+    [string]$Fotos = "",
+    [switch]$Importar,
+    [switch]$ContinuarSeFalhar
 )
 
 $ErrorActionPreference = "Stop"
@@ -145,7 +151,15 @@ function Invoke-Modo([string]$nome, [string[]]$argumentos) {
 }
 
 Write-Host "Godot: $godot" -ForegroundColor DarkGray
-if (-not (Test-CacheAtualizado $PSScriptRoot)) {
+if ($Importar) {
+    Write-Host "Sincronizando UIDs e cache de classes (--editor --import --quit)..." -ForegroundColor DarkGray
+    $imp = Start-Process -FilePath $godot -ArgumentList @("--headless", "--editor", "--import", "--quit", "--path", ".") `
+        -WorkingDirectory $PSScriptRoot -NoNewWindow -Wait -PassThru
+    if ($imp.ExitCode -ne 0) {
+        Write-Host "Falha ao rodar godot --headless --editor --import --quit --path ." -ForegroundColor Red
+        exit 1
+    }
+} elseif (-not (Test-CacheAtualizado $PSScriptRoot)) {
     Write-Host "Atualizando cache de classes (--import)..." -ForegroundColor DarkGray
     $imp = Start-Process -FilePath $godot -ArgumentList @("--headless", "--path", ".", "--import") `
         -WorkingDirectory $PSScriptRoot -NoNewWindow -Wait -PassThru
@@ -158,6 +172,10 @@ if (-not (Test-CacheAtualizado $PSScriptRoot)) {
 $tudoCerto = $true
 $tudoCerto = (Invoke-Modo "rapido" @("--headless", "--path", ".", "--quit-after", "30")) -and $tudoCerto
 $tudoCerto = (Invoke-Modo "ferramentas" @("--headless", "--path", ".", "--", "--check-tools")) -and $tudoCerto
+if (-not $tudoCerto -and -not $ContinuarSeFalhar -and $pedidos.Count -gt 0) {
+    Write-Host "Abortando modos seguintes porque 'rapido' ou 'ferramentas' falhou (use -ContinuarSeFalhar para forçar)." -ForegroundColor Red
+    exit 1
+}
 foreach ($nome in $pedidos) {
     $tudoCerto = (Invoke-Modo $nome $tabela[$nome]) -and $tudoCerto
 }

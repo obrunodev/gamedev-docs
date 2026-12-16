@@ -12,7 +12,7 @@
 .\Testar.ps1 smoke -Fotos C:\temp\<jogo>_fotos
 
 # Sincronizar UIDs e cache de classes (após criar class_name ou editar .tscn)
-godot --headless --editor --import --quit --path .
+.\Testar.ps1 -Importar
 ```
 
 ## Contexto do Projeto
@@ -54,4 +54,4 @@ godot --headless --editor --import --quit --path .
 
 - Leia `gh issue view N` antes de iniciar; o **"Pronto quando"** define o escopo.
 - Trabalhe em branch dedicada (`etapa/<nome>`, `feat/<nome>`, `fix/<nome>`) a partir da `main`.
-- Commit final leva `Closes #N` (em inglês).
+- Commit final e mensagem de merge `--no-ff` levam `Closes #N` (em inglês).

@@ -21,9 +21,14 @@ Evite os dois extremos:
 
 - **Prefira composição por componentes** a árvores profundas de herança (`Entity → LivingEntity → Humanoid → CombatHumanoid → ...`).
   - Exemplo: um ator compõe nós/objetos pequenos com responsabilidade única: `HealthComponent`, `StatusHandler`, `HitboxComponent`, `InteractionComponent`.
-- **Meta de tamanho por script:** `150–500` linhas.
+- **Meta de tamanho por script:** `150–500` linhas (teto prático recomendado: `< 600` linhas).
+  - **> 550 linhas:** comece a extrair submódulos antes de acoplar a próxima feature.
   - **> 700 linhas:** alerta amarelo — avalie extrair submódulo antes de crescer mais.
   - **> 1.000 linhas:** refatore separando *dados*, *construção*, *comportamento* e *apresentação*.
+- **Padrões de extração validados em escala** *(mantiveram 134/134 scripts `< 600` linhas no Cozy Nomad)*:
+  - **`*Meshes` / `*AudioBank` / `*PoseHelper` / `*PersistenceHelper`:** extraia geometria procedural, síntese de áudio, poses/cosméticos e serialização assim que um controlador (`GameSession`, `PlayerAvatarRig`, veículo) encostar em `~550` linhas.
+  - **Catálogo declarativo (`*Catalog`):** registre itens/props colocáveis em uma tabela `RefCounted` em vez de empilhar `if kind == ...` no manager.
+  - **UI coordenadora + painéis irmãos (`*Panel` / `*Modal`):** mantenha o `CanvasLayer` pai apenas trocando abas e delegue cada aba/modal para um script próprio.
 - **Separação rígida proibindo misturar:**
   - lógica de regras/combate dentro de código de UI;
   - código de testes dentro de `main.gd` (testes vivem exclusivamente em `scripts/tools/`);
@@ -80,6 +85,8 @@ Evite os dois extremos:
 2. **Versionamento de schema:** inclua `"version": 1` e função de migração ao carregar.
 3. **Leitura defensiva:** valide tipos e valores padrão para cada campo; se corrompido, tente `.bak` e renomeie o corrompido para `.corrompido`.
 4. **Isolamento em testes:** testes automatizados usam arquivos isolados por PID (`user://test_save_<pid>.json`) e apagam ao encerrar — nunca tocam no save real do jogador.
+5. **Mídia fora do JSON:** nunca serializar imagens em `base64` dentro do save. Grave thumbnails reduzidos (ex.: `256×144` JPG) em `user://thumbnails/` com política **LRU** (limite fixo de arquivos em disco) e armazene apenas o caminho no JSON para manter a escrita atômica instantânea.
+6. **Estados transitórios salvam no estado base seguro:** se o jogador salvar sentado, pescando ou usando uma câmera auxiliar (tripé), serialize como `"ON_FOOT"` na âncora segura de saída (`ExitAnchor`) para nunca restaurar o personagem travado.
 
 ---
 
@@ -91,3 +98,11 @@ Evite os dois extremos:
   - **Fase 1 (thread):** apenas cálculos puros de CPU (relevo, arrays de malha, dados). **Nunca** crie `Node`, acesse `get_tree()` ou suba textura/malha GPU dentro da thread.
   - **Fase 2 (main thread):** anexe resultados respeitando orçamento por quadro (`<= 4 ms/frame`).
 - **Desmontagem limpa:** tudo registrado por uma cena/chunk precisa ser removido ao descarregar (`0` órfãos validado em teste).
+
+---
+
+## 7. Armadilhas Comuns de UI (`ScrollContainer` e `LineEdit`)
+
+- **Listas verticais sem scroll horizontal:** em menus/lojas/inventários com `ScrollContainer`, defina `horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED` e ajuste a largura mínima do painel para o conteúdo caber sem barra lateral inesperada.
+- **Margem contra a HUD fixa:** ancore painéis laterais e modais respeitando a altura da HUD superior/inferior (especialmente em `1280×720`) e valide sempre via `--shots`.
+- **Foco em `LineEdit`:** enquanto um campo de texto tiver `has_focus()`, bloqueie atalhos globais de gameplay (`Tab`, `B`, `V`, `E`, etc.) em `_unhandled_input`, liberando o foco apenas no `Enter` ou `Esc`.

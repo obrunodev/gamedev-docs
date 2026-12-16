@@ -9,10 +9,11 @@ A IA não enxerga a tela enquanto escreve código. Um *harness* de testes fechad
 - **Isolamento do jogo principal:** cada suíte de teste fica em `scripts/tools/`, herdando de `TestRunner` (`templates/test_runner.gd`), carregada sob demanda apenas quando uma flag CLI é passada após `--`. Um teste quebrado nunca impede o jogo real de abrir.
 - **Compilação garantida (`--check-tools`):** `main.gd` aceita `--check-tools` para carregar todos os scripts de `scripts/tools/` em headless e detectar erros de compilação/refatoração imediatamente.
 - **Runner único (`Testar.ps1` / `Testar.sh`):**
-  1. Verifica `.godot/global_script_class_cache.cfg` e roda `--import` se necessário.
+  1. Verifica `.godot/global_script_class_cache.cfg` e roda `--import` se necessário (ou sempre que `-Importar` for passado, evitando chamar `godot` fora do `PATH` no Windows).
   2. Roda a checagem rápida (`--headless --quit-after 30` + `--check-tools`).
-  3. Roda os modos pedidos sequencialmente.
-  4. Retorna código `0` somente se **exit code == 0**, **`SCRIPT ERROR` == 0**, **`Parse Error` == 0** e **`[FALHOU]` == 0**.
+  3. **Fail-fast na compilação:** se `rapido` ou `ferramentas` falhar, aborte antes de rodar os modos pesados de `todos` (use `-ContinuarSeFalhar` apenas quando quiser forçar).
+  4. Roda os modos pedidos sequencialmente.
+  5. Retorna código `0` somente se **exit code == 0**, **`SCRIPT ERROR` == 0**, **`Parse Error` == 0** e **`[FALHOU]` == 0**.
 
 ### Context Engineering nos Testes (Saída Acionável)
 - **Evite poluir o contexto com logs gigantes (*context rot*):** redirecione stdout/stderr completo para um arquivo temporário e imprima no terminal apenas o resumo por modo + as linhas `[FALHOU]` / `SCRIPT ERROR` / stack trace + caminho do log completo (padrão já embutido em `templates/Testar.ps1`).
@@ -41,6 +42,8 @@ A IA não enxerga a tela enquanto escreve código. Um *harness* de testes fechad
 - **Simulação 2D/3D determinística:** rodar lutas, ondas, economia, receitas, ciclo dia/noite e IA com `seed` fixa (`50–100` execuções sem crash, sem `NaN`/`INF`, sem loop infinito e validando determinismo).
 - **Saves e opções:** testar gravação atômica `.tmp`/`.bak`, corrupção, migração e exclusão com arquivos isolados por PID (`temp_user_path()`).
 - **Ciclo de vida:** carregar e descarregar cenas/chunks garantindo `0` órfãos.
+- **Guardas `headless` padronizados:** proteja chamadas dependentes de GPU, janela, cursor, input ou SFX curtos de UI com `DisplayServer.get_name() != "headless"` (ex.: `get_viewport().get_texture().get_image()`, `Input.mouse_mode`, `Input.is_mouse_button_pressed()`, `AudioStreamPlayer.play()` de feedback).
+- **Submódulos `*_checks.gd`:** quando uma suíte em `scripts/tools/` encostar em `~550` linhas, extraia blocos de verificações para helpers `*_checks.gd` (ex.: `wardrobe_drive_checks.gd`), mantendo os testes também `< 600` linhas.
 
 ### Nível 3 — Invariantes Geométricos e de Física
 Asserts objetivos que eliminam erros espaciais antes mesmo de abrir o jogo:

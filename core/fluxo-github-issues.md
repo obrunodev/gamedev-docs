@@ -22,7 +22,8 @@ Padrão de planejamento, gestão de contexto em sessões longas e execução dis
    - Atualize a documentação local do jogo (`docs/` e `GEMINI.md` se mudou contrato, camada ou modo de teste).
 6. **Commit, merge e push sob controle do usuário:**
    - Só faça `git commit`, merge na `main` ou `git push` quando o usuário pedir/autorizar.
-   - O commit que encerra a issue leva `Closes #N` na mensagem (em inglês — o GitHub não fecha com `"Fecha #N"`).
+   - Inclua `Closes #N` **tanto** no commit final da branch **quanto** na mensagem de merge `--no-ff` (em inglês — o GitHub não fecha com `"Fecha #N"`). Evita esquecer issues abertas quando o merge é feito manualmente.
+   - Em descrições de issue com múltiplos valores monetários, escape `\$` para evitar que o parser de LaTeX do GitHub interprete o trecho entre dois `$` como fórmula.
 
 ---
 
@@ -33,7 +34,8 @@ Pesquisas sobre agentes de código em tarefas longas mostram que acumular histó
 - **Trate o contexto como RAM finita:** carregue apenas o `GEMINI.md` local + os 1–2 guias de `gamedev-docs` relevantes para a issue atual. Nunca despeje o projeto inteiro no contexto.
 - **Externalize memória no repositório:** decisões de arquitetura, listas de features e critérios de pronto vivem em arquivos curtos (`docs/`, issues do GitHub e `GEMINI.md`), não apenas na memória do chat.
 - **Fronteiras em 3 camadas no `GEMINI.md` local:** separe explicitamente **Sempre faça / Pergunte antes / Nunca faça**, mantendo o arquivo abaixo de `120–150` linhas e usando exemplos curtos de código em vez de prosa longa.
-- **Divida etapas grandes em sessões limpas:** termine cada sub-etapa deixando o repositório compilando, testes passando e estado claro. Quando a conversa ficar extensa, use `/compact` ou inicie nova sessão lendo a próxima issue.
+- **Divida etapas grandes em sessões limpas (1 conversa por issue):** mantenha uma **conversa coordenadora** (brainstorm, criação do grafo de issues e verificação de estado) e abra **1 conversa nova e limpa por issue** para zerar *context rot* e impedir mistura de escopo. Quando uma única sessão ficar extensa, use `/compact`.
+- **Injete o "orçamento de linhas" no prompt inicial:** antes de disparar a próxima issue, rode `git show --stat` do merge anterior e informe a contagem atual de linhas dos arquivos críticos (`584`, `590`, `595`). Isso leva o agente a extrair helpers **proativamente** antes de ultrapassar 600 linhas.
 - **`GEMINI.md` hierárquico (quando o jogo crescer):** se um subsistema específico (ex.: `scripts/world/` ou `scripts/combat/`) acumular regras próprias, coloque um `GEMINI.md` enxuto dentro daquela pasta — o Antigravity carrega apenas quando atuar lá dentro.
 
 ---

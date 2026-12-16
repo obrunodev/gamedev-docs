@@ -50,9 +50,11 @@ Todo asset `.glb` importado (ou cena `.tscn` wrapper) **deve** obedecer a este c
   - **Cantos em L e molduras (decks, guarda-corpos, bordas):** encurte a peça perpendicular para topar sem sobrepor o canto, ou rebaixe a moldura `>= 1.2 cm` abaixo da superfície do piso.
   - **Junções e cruzamentos:** use raios distintos em tubos que se encontram (quadro de bicicleta, hastes de barraca), desloque levemente a altura em cruzamentos (arcos de iglu, cabos diagonais de varal) e nunca gere duas instâncias idênticas no ponto compartilhado (ex.: lâmpada central de varal em X ou mourão de canto de cerca).
   - **Espessura real em abas/lonas:** nunca emita dois *quads* frente/verso nos mesmos vértices (`0 mm` de espessura); dê espessura física `>= 2 cm`.
+- **Cosméticos em 1ª pessoa (`layers`):** todo acessório anexado em `HeadPivot`/`TorsoPivot` (chapéu, capuz, capa de chuva, mochila) deve copiar a mesma máscara `layers` do corpo oculto em 1ª pessoa (preservando sombra real) para nunca tampar a câmera.
+- **Câmeras secundárias temporárias (tripé / time-lapse / cutscene):** sempre chame `reset_physics_interpolation()` ao entrar e ao voltar para a câmera do jogador, e garanta **3 saídas seguras** (`Esc`, distância máxima do jogador, abertura de menu/abrigo).
 
 ---
 
 ## 4. Como Validar
 
-- **Galeria de Assets (`--gallery=PASTA`):** cena isolada com grade de `1 m` no chão instanciando jogador, veículos, barraca, árvores e props lado a lado com fotos frontais e laterais — revela imediatamente escala errada, pivô flutuando (`y != 0`), frente invertida (`+Z` vs `-Z`), *z-fighting* entre peças acopladas ou collider desalinhado. Adicione `check()` de regressão para folgas críticas (ex.: cabeça vs. cabelo).
+- **Galeria de Assets (`--gallery=PASTA`):** cena isolada com grade de `1 m` no chão instanciando jogador, veículos, barraca, árvores e props lado a lado com fotos frontais e laterais — revela imediatamente escala errada, pivô flutuando (`y != 0`), frente invertida (`+Z` vs `-Z`), *z-fighting* entre peças acopladas ou collider desalinhado. Adicione `check()` de regressão para folgas críticas (ex.: cabeça vs. cabelo) e **screenshot obrigatório em 1ª pessoa** vestindo chapéu/capuz/capa para validar ausência de *clipping*.

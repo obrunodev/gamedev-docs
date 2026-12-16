@@ -17,6 +17,7 @@ Padrões oficiais do Godot 4.7 para ciclo dia/noite, iluminação *cozy* perform
 - **NUNCA reconstrua chunks ao mudar de dia para noite:**
   - Alterne emissão de janelas/postes/faróis via material compartilhado (`glow_night_material`).
   - Use um **pool curto de luzes reais** (8–16 `OmniLight3D`/`SpotLight3D` próximos ao jogador, com `distance_fade` ligado e sombras apenas na luz focal principal).
+  - **Partículas e props luminosos noturnos:** vagalumes, estrelas e fagulhas usam **apenas material `UNSHADED` emissivo** (zero `OmniLight3D`). Varais de luzinhas e lanternas decorativas usam no máximo **1 `OmniLight3D` central** (`shadow_enabled = false`, `distance_fade_enabled = true`), acesa somente à noite.
 - **Isolamento de `Environment`:** cenas de teste/galeria usam `Environment` próprio para não corromper o mundo principal.
 
 ---
@@ -39,7 +40,7 @@ O Godot 4.7 oferece três recursos oficiais que resolvem quase toda a camada son
 - **Barramentos padrão (`default_bus_layout.tres`):**
   - `Master` (com `AudioEffectLimiter` para zero clipping)
     - `SFX` (com `AudioEffectLimiter` + limite de rajada)
-    - `Ambience` (com **`AudioEffectLowPassFilter`** suavemente ativado quando o jogador entra no carro, trailer ou barraca — cria instantaneamente a sensação *cozy* de abrigo sob chuva/vento!)
+    - `Ambience` (com **`AudioEffectLowPassFilter`** suavemente ativado quando o jogador entra no carro, trailer ou barraca — cria instantaneamente a sensação *cozy* de abrigo sob chuva/vento! **Dica:** roteie props sonoros do mundo como rádio portátil 3D no barramento `Ambience`, em vez de `Music`, para herdarem o efeito abafado automaticamente sem duplicar código.)
     - `Music`
     - `UI`
 - **Armadilha do `AudioStreamPlayer3D` em setups com `SubViewport` (lição do *Cidade Livre*):**

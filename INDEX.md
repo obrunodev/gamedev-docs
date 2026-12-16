@@ -20,6 +20,7 @@ Leia **apenas** o(s) arquivo(s) correspondentes à tarefa atual. Não carregue t
 | **3D:** dia/noite, `AreaLight3D` (4.7), áudio interativo nativo e eventos raros | [3d/atmosfera-luz-audio.md](./3d/atmosfera-luz-audio.md) |
 | Criar um jogo novo do zero (arquivos base) | [templates/](./templates/) |
 | Evitar armadilhas e remendos históricos do primeiro projeto | [licoes-aprendidas/cidade-livre.md](./licoes-aprendidas/cidade-livre.md) |
+| Padrões validados em escala e aprendizados da Fase 1 (3D cozy) | [licoes-aprendidas/cozy-nomad.md](./licoes-aprendidas/cozy-nomad.md) |
 
 ## 10 Regras de Ouro (Resumo)
 
