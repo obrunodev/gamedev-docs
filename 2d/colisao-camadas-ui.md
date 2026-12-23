@@ -36,6 +36,8 @@ Documente no `project.godot` e no `GEMINI.md` do jogo. Exemplo base:
 | 6 | `interactable` | Cliques, hover, seleção no tabuleiro |
 
 - **Anti-*tunneling* em projéteis rápidos:** se `velocidade * delta > raio_alvo`, faça query de segmento (`PhysicsRayQueryParameters2D` do ponto anterior ao atual) em vez de testar apenas a posição final.
+- **Armadilha crítica de `CharacterBody2D` em Top-Down 2D (`MOTION_MODE_GROUNDED`):** o `motion_mode` padrão do Godot 4 é `MOTION_MODE_GROUNDED` (plataforma com gravidade). Em jogos Top-Down, isso faz um `CharacterBody2D` tratar outro `CharacterBody2D` encostado abaixo dele como **plataforma móvel** (*moving-platform sticking*), grudando NPCs/cadáveres no jogador! **Regra obrigatória:** defina **`motion_mode = CharacterBody2D.MOTION_MODE_FLOATING`** em todo `CharacterBody2D` Top-Down 2D.
+- **Colisão de entidades mortas (`DEAD`):** desativar apenas a `Hurtbox` não impede o corpo físico de travar o jogador. Ao morrer, zere imediatamente `collision_layer = 0`, restrinja `collision_mask = 1` (apenas paredes durante knockback residual), abaixe `z_index = -1` e pare de chamar `move_and_slide()` assim que a velocidade zerar; restaure `collision_layer`/`collision_mask`/`z_index` ao reviver.
 
 ---
 

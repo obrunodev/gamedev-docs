@@ -58,6 +58,7 @@ Defina no `GEMINI.md` do jogo desde o dia 1:
   - `GPUParticles2D` é o padrão recomendado para efeitos pesados (magias, fogo, auras, chuva), sempre com `one_shot = true` + pool ou limpeza via sinal `finished`.
   - **Nota de interpolação:** com **2D Physics Interpolation** ligada (`physics/common/physics_interpolation = true`), corpos e nós em `_physics_process` ficam lisos em monitores 120–240 Hz, mas `GPUParticles2D` não recebe a mesma interpolação de física de `CPUParticles2D`. Para rastro acoplado a corpo físico em alta taxa, avalie `CPUParticles2D` ou atualização em `_process`.
   - **Ao reutilizar um nó do pool ou teleportar:** chame `reset_physics_interpolation()`.
+- **Armadilha crítica (`physics_interpolation = true` + VFX/Afterimages "voando" de `(0, 0)`):** quando um efeito temporário (`Sprite2D`, `Node2D`, `CPUParticles2D`, `PointLight2D`, `Label` de pool) é instanciado dentro de `_physics_process` e adicionado via `add_child()` **antes** de receber `global_position` (ou reutilizado do pool), o Godot 4 interpola o nó voando da origem `(0, 0)` (ou da posição antiga) até o alvo no 1º frame! Em VFX estáticos ou animados por `Tween`, defina **`node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF`** antes de `add_child()` **e** chame **`node.reset_physics_interpolation()`** logo após setar `global_position`.
 - **Legibilidade em batalhas intensas:** priorize silhueta forte, sombras no chão, projéteis de alto contraste e efeitos curtos/nítidos (nunca nuvens opacas escondendo barras de vida).
 - ***Juice* controlado:**
   - *Squash & stretch* via `Tween` em `VisualPivot` (sempre mate o `Tween` anterior antes de iniciar outro).
@@ -66,13 +67,27 @@ Defina no `GEMINI.md` do jogo desde o dia 1:
 
 ---
 
-## 4. Múltiplas Resoluções e Câmera 2D
+## 4. Spritesheets Paperdoll 2D Top-Down 3/4, Rig Cinemático & Fluidez
+
+- **Single Source of Truth para mãos e armas:** nunca hardcode posições de mão no corpo e cabo da arma em arquivos separados. Gere corpo, **todos** os trajes (mangas/calças/ombreiras articuladas) e todas as armas a partir do mesmo **rig cinemático 2D** (`pelvis`, `chest`, `head`, `knee`, `ankle`, `elbow`, `hand`, `weapon_hand`, `weapon_angle`).
+- **Escala `1:1` na camada de arma (zero drift de empunhadura):** nunca aumente o alcance visual de armas grandes via `weapon_sprite.scale = Vector2(1.06, 1.04)` — escalar a partir do pivô do corpo desloca o cabo para fora da mão! Em vez disso, dê às armas células mais largas centradas (ex.: `48×48` com `OX = +8` alinhado ao corpo `32×48`) e mantenha `scale` idêntico ao corpo.
+- **Ordem de outline vs. *smear arcs*:** em armas geradas proceduralmente, aplique `outline` / `sel-out` **primeiro** na lâmina sólida e só **depois** misture os *smear arcs* translúcidos — assim o rastro de golpe fica luminoso e sem contorno preto duro.
+- **Biomecânica Top-Down 3/4 em `NORTH`/`SOUTH`:** ao caminhar, correr ou atacar para cima/baixo, as pernas se movem em **trilhos paralelos estreitos** (nunca abrindo em espacate lateral). A leitura de velocidade vem da **amplitude vertical em profundidade** (pé da frente plantado embaixo, perna de trás recolhida alta/escurecida, com sola visível em `NORTH`) e passos em profundidade nos ataques.
+- **Fluidez no runtime de spritesheet:**
+  - Use **histerese angular** (`~15–20%`) ao converter vetores em 4 direções para eliminar *flicker* em diagonais 45°.
+  - Preserve a **fase do ciclo de passo** nas transições `walk ↔ run` em vez de zerar `anim_time = 0.0`.
+  - Aplique **amortecimento exponencial** nos offsets/rotações e micro *overlapping action* independente em cabelo/headgear/capa, mantendo corpo + roupa + arma com transformada **idêntica** para o encaixe da mão nunca desgrudar.
+  - Valide sprites compostos gerando **contact sheets em zoom 2–3×** com todas as camadas empilhadas (corpo + roupa + arma + gear) e inspecionando os PNGs antes de encerrar.
+
+---
+
+## 5. Múltiplas Resoluções e Câmera 2D
 
 - **Configuração oficial recomendada (`project.godot`):** defina uma resolução base clara (ex.: `1920×1080` ou `1280×720`), `window/stretch/mode = "canvas_items"` e `window/stretch/aspect = "expand"` (aproveita ultrawide sem barras pretas) ou `"keep"` (se o enquadramento do tabuleiro precisar ser fixo).
 - **Câmera sem *jitter*:** amortecimento exponencial independente de FPS (`lerp(a, b, 1.0 - exp(-speed * delta))`) e `limit_left/right/top/bottom` derivados do retângulo real da arena.
 
 ---
 
-## 5. Validação Visual Obrigatória (`--shots`)
+## 6. Validação Visual Obrigatória (`--shots`)
 
 Capture screenshots em: repouso (`idle`), meio de combate intenso (habilidades + `instance uniform` hit-flash em 1 unidade só + números de dano), morte/dissolve e duas proporções (`1280×720` e `1920×1080`). Inspecione todas as imagens geradas antes de concluir.
