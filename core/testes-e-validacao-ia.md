@@ -63,4 +63,5 @@ Asserts objetivos que eliminam erros espaciais antes mesmo de abrir o jogo:
 ## 4. Benchmarks e Regressão de Desempenho
 
 - Mantenha um modo `--bench` determinístico (duração, trajeto/câmera e seed fixos) medindo: **FPS médio**, **1% piores quadros (ms)**, **draw calls** (`Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME`) e **tempo de física**.
+- **Teto de FPS (`run/max_fps`) vs. `--bench`:** se o jogo limitar FPS por padrão (`project.godot` + `GameSettings.load_and_apply()`), o `--bench` deve salvar `Engine.max_fps`, definir `Engine.max_fps = 0` **depois** de instanciar e inicializar cada cena testada (antes da janela de medição) e restaurar o valor anterior ao encerrar — caso contrário, `load_and_apply()` recoloca o teto e mascara regressões reais.
 - Toda correção de bug real ganha um `check()` (e foto, se visual) para impedir regressão permanente.

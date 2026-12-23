@@ -15,10 +15,12 @@ BattleScene (Node2D)
 ├── WorldSort (Node2D, y_sort_enabled = true) # Unidades, obstáculos, props (TODOS irmãos!)
 ├── AirborneLayer (Node2D, z_index = 10)      # Projéteis aéreos, golpes por cima
 ├── VfxLayer (Node2D, z_index = 20)           # Partículas, flashes, números de dano
-└── HudLayer (CanvasLayer, layer = 10)        # HUD, cartas, loja, tooltips, modais
+├── HudLayer (CanvasLayer, layer = 10)        # HUD, cartas, hotbar, tooltips
+└── ModalLayer (CanvasLayer, layer = 20)      # Modais/popups (acima de qualquer Sprite2D em UI!)
 ```
 
 - `y_sort_enabled` ordena apenas **irmãos diretos** (ou subárvores onde os pais também têm `y_sort_enabled = true`) usando a origem `(0, 0)` do nó — por isso o pivô de unidades/props fica nos pés.
+- **Armadilha (`Sprite2D` com `z_index > 0` vazando sobre modais):** se telas de UI embutem `Node2D`/`Sprite2D` (ex.: prévia ao vivo de personagem em cards), camadas com `z_index > 0` renderizam **acima** de um modal irmão no mesmo `CanvasLayer`. Sempre monte modais em um `ModalLayer` (`CanvasLayer`, `layer = 20`) separado.
 
 ---
 
@@ -36,6 +38,7 @@ Documente no `project.godot` e no `GEMINI.md` do jogo. Exemplo base:
 | 6 | `interactable` | Cliques, hover, seleção no tabuleiro |
 
 - **Anti-*tunneling* em projéteis rápidos:** se `velocidade * delta > raio_alvo`, faça query de segmento (`PhysicsRayQueryParameters2D` do ponto anterior ao atual) em vez de testar apenas a posição final.
+- **Guarda `is_instance_valid(source)` em projéteis:** se o emissor puder morrer ou ser limpo enquanto o projétil ainda voa (troca de sala, limpeza de cadáveres), valide `is_instance_valid(source_body)` em toda callback de colisão, raycast anti-tunneling e AoE para evitar `SCRIPT ERROR: Previously freed`.
 - **Armadilha crítica de `CharacterBody2D` em Top-Down 2D (`MOTION_MODE_GROUNDED`):** o `motion_mode` padrão do Godot 4 é `MOTION_MODE_GROUNDED` (plataforma com gravidade). Em jogos Top-Down, isso faz um `CharacterBody2D` tratar outro `CharacterBody2D` encostado abaixo dele como **plataforma móvel** (*moving-platform sticking*), grudando NPCs/cadáveres no jogador! **Regra obrigatória:** defina **`motion_mode = CharacterBody2D.MOTION_MODE_FLOATING`** em todo `CharacterBody2D` Top-Down 2D.
 - **Colisão de entidades mortas (`DEAD`):** desativar apenas a `Hurtbox` não impede o corpo físico de travar o jogador. Ao morrer, zere imediatamente `collision_layer = 0`, restrinja `collision_mask = 1` (apenas paredes durante knockback residual), abaixe `z_index = -1` e pare de chamar `move_and_slide()` assim que a velocidade zerar; restaure `collision_layer`/`collision_mask`/`z_index` ao reviver.
 

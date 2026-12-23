@@ -87,6 +87,7 @@ Evite os dois extremos:
 4. **Isolamento em testes:** testes automatizados usam arquivos isolados por PID (`user://test_save_<pid>.json`) e apagam ao encerrar — nunca tocam no save real do jogador.
 5. **Mídia fora do JSON:** nunca serializar imagens em `base64` dentro do save. Grave thumbnails reduzidos (ex.: `256×144` JPG) em `user://thumbnails/` com política **LRU** (limite fixo de arquivos em disco) e armazene apenas o caminho no JSON para manter a escrita atômica instantânea.
 6. **Estados transitórios salvam no estado base seguro:** se o jogador salvar sentado, pescando ou usando uma câmera auxiliar (tripé), serialize como `"ON_FOOT"` na âncora segura de saída (`ExitAnchor`) para nunca restaurar o personagem travado.
+7. **Perfis compartilhados + múltiplos modos isolados (sem multiplicar Autoloads):** quando um personagem pode jogar modos independentes (ex.: campanha vs. modo rápido/idle), mantenha um único `SaveManager` delegando a um `*RosterStore : RefCounted` com `roster_index.json` + `characters/<id>/{profile.json, mode_a.json, mode_b.json}`. Se serializar floats com `snappedf(..., 0.01)`, aplique o mesmo arredondamento ao atualizar o valor em memória para evitar falsos diffs em testes de paridade.
 
 ---
 

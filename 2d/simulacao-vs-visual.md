@@ -74,6 +74,8 @@ func remove_by_source(source: Variant) -> void:
 	_dirty = true
 ```
 
+- **Convenção explícita em `PERCENT_MULT`:** documente e teste em unit test (ex.: 100 ciclos de adição/remoção com `0` drift) se `PERCENT_MULT` recebe **fator direto** (`1.25`) ou **delta aditivo** (`+0.25` aplicado como `1.0 + v`), expondo fábricas nomeadas para evitar confusão entre módulos.
+
 ---
 
 ## 3. Sistema Desacoplado de Status Effects e Pipeline de Dano

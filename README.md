@@ -33,7 +33,9 @@ gamedev-docs/
 │   ├── Testar.sh                         # Runner CLI de testes (Linux / Bash)
 │   └── test_runner.gd                    # Classe base de testes (check, finish, --shots, --check-tools)
 └── licoes-aprendidas/                    # Post-mortems reais por jogo
-    └── cidade-livre.md                   # O que deu certo, o que foi remendo e por quê
+    ├── cidade-livre.md                   # O que deu certo, o que foi remendo e por quê
+    ├── cozy-nomad.md                     # Padrões validados em escala (3D cozy, 0 scripts >600 linhas)
+    └── kage-no-michi.md                  # Padrões 2D ARPG (Paperdoll 32x4, IA única, saves multi-modo, subagentes)
 ```
 
 ## Como funciona no Antigravity
