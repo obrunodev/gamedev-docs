@@ -19,7 +19,8 @@ gamedev-docs/
 │   └── fluxo-github-issues.md            # Issues, branches, definição de pronto e evolução da base
 ├── 2d/                                   # Guias focados em jogos 2D (táticos, roguelike, ação)
 │   ├── simulacao-vs-visual.md            # Lógica determinística desacoplada de animações/VFX
-│   ├── arte-animacoes-vfx.md             # Contrato de sprites, shaders 2D, partículas, juice e câmera
+│   ├── arte-animacoes-vfx.md             # Contrato de sprites, shaders 2D, partículas, juice e impacto anime
+│   ├── pixel-art-ia-e-ambientes.md       # Pipelines IA/híbridos, 3D-to-2D, normal maps, mapas e shaders 2D
 │   └── colisao-camadas-ui.md             # Hitboxes, y-sorting, camadas 2D, input e UI adaptável
 ├── 3d/                                   # Guias focados em jogos 3D (mundo aberto, cozy, simulação)
 │   ├── terreno-agua-mascaras.md          # Máscara única de superfície (zero grama no concreto/piso)

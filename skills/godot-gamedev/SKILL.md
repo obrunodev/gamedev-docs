@@ -29,7 +29,8 @@ Base de referência compartilhada em `../../` (raiz do repositório `gamedev-doc
 
 ### Jogos 2D
 - [Simulação vs. Visual](../../2d/simulacao-vs-visual.md) — passo fixo determinístico, `Stat`/`StatModifier`, status effects desacoplados e testes headless.
-- [Arte, Animações e VFX](../../2d/arte-animacoes-vfx.md) — contrato de pivô, `instance uniform`, `CanvasGroup`, batching, interpolação 2D e resoluções.
+- [Arte, Animações e VFX](../../2d/arte-animacoes-vfx.md) — contrato de pivô, `instance uniform`, `CanvasGroup`, batching, gramática de combate, *impact frames*, *power fantasy* e câmera.
+- [Pixel Art com IA e Ambientes 2D](../../2d/pixel-art-ia-e-ambientes.md) — anti-mixels, pipelines híbridos (PixelLab/Retro Diffusion + Oklab/Aseprite, 3D-to-2D + Normal Maps, UV-Map), hierarquia de valores, `TileMapLayer` 47-tile e shaders de ambiente.
 - [Colisão, Camadas e UI](../../2d/colisao-camadas-ui.md) — `y_sort`, hitboxes, `Control` offset transforms (4.7), tooltips e drag-and-drop com `NOTIFICATION_DRAG_END`.
 
 ### Jogos 3D
@@ -42,6 +43,8 @@ Base de referência compartilhada em `../../` (raiz do repositório `gamedev-doc
 ### Templates e Post-Mortems
 - [Templates de Novo Projeto](../../templates/) — `GEMINI.md`, `Testar.ps1`, `Testar.sh` e `test_runner.gd`.
 - [Lições Aprendidas: Cidade Livre](../../licoes-aprendidas/cidade-livre.md) — post-mortem crítico do primeiro projeto.
+- [Lições Aprendidas: Cozy Nomad](../../licoes-aprendidas/cozy-nomad.md) — padrões validados em escala (3D cozy, 0 scripts >600 linhas).
+- [Lições Aprendidas: Kage no Michi](../../licoes-aprendidas/kage-no-michi.md) — padrões 2D ARPG (Paperdoll 32×4, IA única, combate em grupo, saves isolados).
 
 ## Checklist Rápido Antes de Concluir Qualquer Tarefa
 

@@ -88,10 +88,15 @@ func remove_by_source(source: Variant) -> void:
 
 ---
 
-## 4. Determinismo, Posicionamento e Desempate
+## 4. Determinismo, Posicionamento, Coordenação de Grupo e Desempate
 
 - **Zero `randf()`/`randi()` global:** injete um `RandomNumberGenerator` com `seed` explícita (`run_rng`, `combat_rng`). Qualquer bug vira 100% reproduzível pela seed.
-- **Evite colisão física rígida entre unidades de arena/auto-battler:** prefira **grid lógico** (com reserva de célula antes de mover) ou **steering / separação suave** com desempate determinístico por `unit_id`.
+- **Evite colisão física rígida entre unidades de arena/auto-battler:** prefira **grid lógico** (com reserva de célula antes de mover) ou **steering / separação suave** com desempate determinístico por `unit_id`. Em Action RPGs 2D com colisão corporal, desligue temporariamente a camada de colisão entre corpos durante `DASH`/`BACKSTEP` (*phase-through*, mantendo colisão com paredes) para eliminar travamentos físicos em cantos.
+- **Coordenação Tática de Combate em Grupo (1×2 / 1×3 / 1×20 — Estilo *Sifu / Ghost of Tsushima / Musou Híbrido*):**
+  - Nunca deixe `N` IAs independentes atacarem o mesmo alvo no mesmo frame: use um **Diretor de Engajamento (`RefCounted`, zero Autoload extra)** com **Tokens de Ataque** (1 melee para novatos, até 2 em pinça `≥ 65°` para veteranos, 1 suporte/projétil/armadilha com linha de tiro livre), **gate atômico síncrono de cadência** (`≥ 0,40s` entre inícios de golpe) e **3 Anéis Táticos** (Engajados / Flanqueadores / Perímetro) para escalar hordas de 15–20+ unidades sem amontoamento.
+  - Combine com **Poise / Super-Armor por diferença de poder** (golpes triviais `< 3–5%` do HP de um alvo muito superior não aplicam `STAGGER` nem cancelam ataques), **Parry multi-alvo** (janela curta de deflexão em cadeia + onda de choque) e **Foco Tático em Alvos Feridos com Histerese** (evita que a IA do jogador disperse dano igualmente entre 3 inimigos sem finalizar nenhum).
+  - **Anti-Encurralamento em Arenas:** forneça o `Rect2` jogável da sala/arena à percepção, expanda o sensor de paredes (`~90 px`), oriente o *strafe* para girar o duelo de volta ao centro e converta recuos contra parede em *Breakout Dash* diagonal para o espaço aberto.
+- **Relógio de Simulação Sincronizado a `Engine.time_scale`:** nunca derive tempo de simulação de `Engine.get_physics_frames() / physics_ticks_per_second` se testes ou *slow-mo* alteram `Engine.time_scale` — use um acumulador deduplicado por frame físico (`if pf != _last_phys_frame: _last_phys_frame = pf; _sim_time += delta`).
 - **Condição anti-empate infinito:** adicione fadiga/frenesi progressivo após `N` segundos de batalha para evitar confrontos eternos entre tanques/curadores.
 
 ---

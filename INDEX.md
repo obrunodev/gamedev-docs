@@ -11,7 +11,8 @@ Leia **apenas** o(s) arquivo(s) correspondentes à tarefa atual. Não carregue t
 | Criar/rodar testes, `TestRunner` vs GUT/GdUnit4, `--shots`, bench | [core/testes-e-validacao-ia.md](./core/testes-e-validacao-ia.md) |
 | GitHub Issues, Context Engineering em sessões longas e evolução da base | [core/fluxo-github-issues.md](./core/fluxo-github-issues.md) |
 | **2D:** combate tático, `Stat`/`StatModifier`, status effects e simulação headless | [2d/simulacao-vs-visual.md](./2d/simulacao-vs-visual.md) |
-| **2D:** sprites, `instance uniform`, `CanvasGroup`, partículas, *juice*, câmera | [2d/arte-animacoes-vfx.md](./2d/arte-animacoes-vfx.md) |
+| **2D:** sprites, `instance uniform`, `CanvasGroup`, partículas, *juice*, impacto anime, câmera | [2d/arte-animacoes-vfx.md](./2d/arte-animacoes-vfx.md) |
+| **2D:** pixel art com IA (mixels/Oklab/Aseprite), 3D-to-2D/normal maps, mapas, shaders de ambiente | [2d/pixel-art-ia-e-ambientes.md](./2d/pixel-art-ia-e-ambientes.md) |
 | **2D:** hitboxes, `y_sort`, `Control` offset transforms (4.7) e drag-and-drop | [2d/colisao-camadas-ui.md](./2d/colisao-camadas-ui.md) |
 | **3D:** relevo, `SurfaceMask` em RAM, água, `Decal`, zero grama no concreto | [3d/terreno-agua-mascaras.md](./3d/terreno-agua-mascaras.md) |
 | **3D:** módulos sólidos, `OccluderInstance3D`, interiores (trailer/casa) e túneis | [3d/estruturas-interiores-tuneis.md](./3d/estruturas-interiores-tuneis.md) |
