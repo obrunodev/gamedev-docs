@@ -41,6 +41,7 @@ Documente no `project.godot` e no `GEMINI.md` do jogo. Exemplo base:
 - **Guarda `is_instance_valid(source)` em projéteis:** se o emissor puder morrer ou ser limpo enquanto o projétil ainda voa (troca de sala, limpeza de cadáveres), valide `is_instance_valid(source_body)` em toda callback de colisão, raycast anti-tunneling e AoE para evitar `SCRIPT ERROR: Previously freed`.
 - **Armadilha crítica de `CharacterBody2D` em Top-Down 2D (`MOTION_MODE_GROUNDED`):** o `motion_mode` padrão do Godot 4 é `MOTION_MODE_GROUNDED` (plataforma com gravidade). Em jogos Top-Down, isso faz um `CharacterBody2D` tratar outro `CharacterBody2D` encostado abaixo dele como **plataforma móvel** (*moving-platform sticking*), grudando NPCs/cadáveres no jogador! **Regra obrigatória:** defina **`motion_mode = CharacterBody2D.MOTION_MODE_FLOATING`** em todo `CharacterBody2D` Top-Down 2D.
 - **Colisão de entidades mortas (`DEAD`):** desativar apenas a `Hurtbox` não impede o corpo físico de travar o jogador. Ao morrer, zere imediatamente `collision_layer = 0`, restrinja `collision_mask = 1` (apenas paredes durante knockback residual), abaixe `z_index = -1` e pare de chamar `move_and_slide()` assim que a velocidade zerar; restaure `collision_layer`/`collision_mask`/`z_index` ao reviver.
+- **Contenção de drivers automáticos em zonas delimitadas (treino/idle 2D):** se uma zona circular dispara ações com impulso físico (*backstep*, investidas), contenha o corpo suavemente no raio interno em `_physics_process` apenas enquanto o driver automático estiver ativo (zerando o componente radial externo da velocidade) e direcione saltos atravessando o centro da zona — garantindo liberação instantânea no mesmo frame ao receber input manual (`WASD`).
 
 ---
 
@@ -52,6 +53,7 @@ Documente no `project.godot` e no `GEMINI.md` do jogo. Exemplo base:
   - *Atenção ao input:* confirme se o offset é apenas visual; quando houver escalas/rotações em controles arrastáveis, prefira calcular posições em espaço global (`get_global_mouse_position()`) se `at_position` local distorcer.
 - **Textos seguros:** defina `autowrap_mode`, `custom_minimum_size` e teste descrições longas (3–4 linhas) em screenshot.
 - **Tooltips inteligentes:** sempre em `CanvasLayer` superior com `mouse_filter = MOUSE_FILTER_IGNORE` (evita piscar ao tocar o cursor) e *clamp* dentro de `get_viewport_rect()` para nunca cortar nas bordas da tela.
+- **Feedback honesto de progressão longa (barras por nível e texto flutuante):** para maestrias/skills de `1→100`, prefira barras de progresso fracionário até o próximo nível (`0..1`, `Nv.X (Y%)` usando `floorf` para nunca exibir `Nv.1 (100%)`) em vez de barras `0..100` quase vazias no início; em textos flutuantes periódicos, só zere o acumulador de ganho quando o valor atingir o limiar e for realmente exibido.
 
 ---
 

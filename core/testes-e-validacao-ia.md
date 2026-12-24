@@ -44,6 +44,7 @@ A IA não enxerga a tela enquanto escreve código. Um *harness* de testes fechad
 - **Ciclo de vida:** carregar e descarregar cenas/chunks garantindo `0` órfãos.
 - **Guardas `headless` padronizados:** proteja chamadas dependentes de GPU, janela, cursor, input ou SFX curtos de UI com `DisplayServer.get_name() != "headless"` (ex.: `get_viewport().get_texture().get_image()`, `Input.mouse_mode`, `Input.is_mouse_button_pressed()`, `AudioStreamPlayer.play()` de feedback).
 - **Submódulos `*_checks.gd`:** quando uma suíte em `scripts/tools/` encostar em `~550` linhas, extraia blocos de verificações para helpers `*_checks.gd` (ex.: `wardrobe_drive_checks.gd`), mantendo os testes também `< 600` linhas.
+- **Ciclos completos, extremos de atributo e paridade com o jogador real:** ao testar zonas/loops que alternam ações (ex.: *Parry* no 1º disparo e *Backstep* no 2º), avance tempo simulado suficiente para cobrir múltiplos ciclos completos — inclusive com atributos extremos (`AGI` alta) — e alimente duelos headless de balanceamento com os stats reais produzidos pela curva de progressão (nunca presets otimistas demais que mascaram travas reais no early game).
 
 ### Nível 3 — Invariantes Geométricos e de Física
 Asserts objetivos que eliminam erros espaciais antes mesmo de abrir o jogo:
