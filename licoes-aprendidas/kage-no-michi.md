@@ -1,19 +1,19 @@
-# Lições Aprendidas — Kage no Michi (MVP + Ciclos 1 e 2)
+# Lições Aprendidas — Kage no Michi (MVP + Ciclos 1, 2 e 3)
 
-Post-mortem do **Kage no Michi** (**Issues `#1`–`#35`**, Action RPG 2D Top-Down 3/4, Godot `4.7.2-stable`, Forward Plus, GDScript estaticamente tipado), abrangendo MVP, 4 ondas pós-MVP, overhaul visual 16-bit/32×4, simplificação de modos com **Perfis (6 slots) + Mundo Aberto + Modo Rápido / Idle** e controle de FPS.
+Post-mortem consolidado do **Kage no Michi** (**Issues `#1`–`#42`**, Action RPG 2D Top-Down 3/4, Godot `4.7.2-stable`, Forward Plus, GDScript estaticamente tipado), abrangendo MVP, 4 ondas pós-MVP, overhaul visual 16-bit/32×4, simplificação de modos com **Perfis (6 slots) + Mundo Aberto + Modo Rápido / Idle**, Combate em Grupo, UI Feudal, Paperdoll V2.2/V2.5 & Guarda-Roupa, e o **Ciclo 3 completo (`#36`–`#42`: Combate Anime, Power Fantasy Qualitativo, Mapas 47-Tile, Normal Maps 2D *Stepped*, Arena Viva e Pipeline Híbrido Oklab)**.
 
 ---
 
-## 1. Métricas Consolidadas (Após `#35` + Limite de FPS)
+## 1. Métricas Consolidadas (Após `#42` — Fechamento do Ciclo 3)
 
 | Métrica / Aspecto | Resultado Final |
 | --- | --- |
-| Issues concluídas e fechadas | **35 / 35** (`#1`–`#16` MVP · `#17`–`#28` Ciclo 1 · `#29`–`#35` Ciclo 2) |
-| Scripts `> 600` linhas em `src/` | **2 remanescentes** em `world_sim` legado (`world_generator.gd` `977`, `sim_tick_engine.gd` `976`) — **0 novos scripts `> 600`** nos Ciclos 1 e 2 (e 2 hotspots de Academia eliminados na `#29`) |
+| Issues concluídas e fechadas | **42 / 42** (`#1`–`#16` MVP · `#17`–`#28` Ciclo 1 · `#29`–`#35` Ciclo 2 · `#36`–`#42` Ciclo 3) |
+| Scripts `> 600` linhas em `src/` e `tools/` | **2 remanescentes** em `world_sim` legado (`world_generator.gd` `977`, `sim_tick_engine.gd` `976`) — **0 novos scripts `> 600`** ao longo dos Ciclos 1, 2 e 3 (e 2 hotspots de Academia eliminados na `#29`) |
 | Autoloads globais | **6 / 6** mantidos do início ao fim (`EventBus`, `DataRegistry`, `GameClock`, `AudioManager`, `WorldSim`, `SaveManager`) |
-| Suíte automatizada (`Testar.ps1 todos`) | **16 / 16 modos PASS** (`0` `SCRIPT ERROR`, `0` `Parse Error`, `0` nós órfãos) |
-| Benchmark (`--bench`, sem teto de FPS) | **~145 fps** (`6.89–6.91 ms` em Mundo Aberto e Arena 2v2); runtime padrão limitado em **60 FPS** com seletor (`60 / 120 / Sem limite`) |
-| Execução do Ciclo 2 (`#29`–`#35`) | **7 subagentes limpos em sequência** sob uma conversa coordenadora (`/grill-me` → plano → 7 issues → 7 merges `--no-ff`) |
+| Suíte automatizada (`Testar.ps1 todos`) | **17 / 17 modos PASS** (incluindo `ciclo3` com 170 checks, `0` `SCRIPT ERROR`, `0` `Parse Error`, `0` nós órfãos, 33 PNGs `--shots` validados) |
+| Benchmark (`--bench`, sem teto de FPS) | **~145 fps** (`world_open: 6.88 ms / p99 8.21 ms / 145 fps`, `arena_2v2: 6.94 ms / p99 10.25 ms / 144 fps`) com **11 shaders `canvas_item`**, PostFX Anime, Normal Maps 2D *stepped* e sombras de nuvens ativos; runtime padrão limitado em **60 FPS** (`60 / 120 / Sem limite`) |
+| Execução dos Ciclos 2 e 3 (`#29`–`#42`) | **14 subagentes limpos em sequência** (7 no Ciclo 2 + 7 no Ciclo 3) sob conversa coordenadora (`/grill-me` → plano fechado → 1 branch/subagente/issue → merges `--no-ff`), zero *context rot* |
 
 ---
 
@@ -38,6 +38,16 @@ Post-mortem do **Kage no Michi** (**Issues `#1`–`#35`**, Action RPG 2D Top-Dow
    - `#32`: telhado de loja encostando na HUD, bonecos cobrindo pips de nível, placas de portão atrás do jogador e anel amarelo residual de telegraphing ao cancelar auto-treino.
    - `#33`: piso xadrez ruidoso, toast invadindo a arena e enquadramento da sala do Chefe (resolvido com câmera multi-alvo `[player, boss]`).
    - `#34`: auras circulares verticais cortadas dentro de cards `44×72` (resolvido convertendo para elipses Top-Down 3/4 no chão).
+   - `#42`: rótulos flutuantes de desbloqueio de técnica sobrepostos em cena encenada de combate (`32_ciclo3_melee_echo_and_postfx.png`) e copa da cerejeira levemente cortada atrás do banner de vila (`33_ciclo3_night_normal_maps_props.png`), corrigidos antes do fechamento.
+7. **PostFX Anime Cirúrgico Sem Novo Autoload e Sem Congelar no Hitstop (`PostFxLayer` `layer = 8`):**
+   - Montar `PostFxLayer.attach_to_scene(host)` em `CanvasLayer` `layer = 8` (abaixo da HUD `10` e modais `20`, acima da atmosfera `layer = 5`) usando tempo real (*wall-clock* `Time.get_ticks_usec()`) garante que *Impact Frames* (1–2 frames), *Shockwave* radial e *Speed Lines* continuem suaves mesmo quando `Engine.time_scale` cai para `0.05` durante Hitstop ou câmera lenta de derrota — com toggles de acessibilidade persistidos em `GameSettings`.
+8. **Normal Maps 2D + Luz *Stepped* a Custo Quase Zero de FPS (`~145 fps` Mantidos):**
+   - Gerar `*_n.png` em build-time (Sobel clamped por célula `32×32` em atlases para zero bleed), empacotar via `CanvasTexture` com cache estático (`NormalMapHelper`), usar `light()` cel-quantizada em 4 degraus (`pixel_stepped_light.gdshader` + `env_foliage_wind.gdshader`) e configurar `PointLight2D` com `height = 24–30 px` + `SHADOW_FILTER_NONE` entregou profundidade 2D real à noite e em salas de chefe mantendo `6.88–6.94 ms / 144–145 fps` no `--bench`.
+9. **Pipeline Híbrido Local de Pixel Art em GDScript Headless (`Oklab + Hidden-Grid + CuratedManifest`):**
+   - Implementar o sanitizador (`tools/pixel_pipeline/`: `ChromaKeyCleaner`, detecção de *Hidden-Grid*, *voting downscale*, quantização perceptual **Oklab** na paleta feudal de 32 cores, alpha hard-threshold `0/255` e `NormalMapGen`) diretamente em GDScript headless eliminou dependências externas/Python e permitiu auditar os 19 props/prédios orgânicos dentro da própria suíte `Testar.ps1`.
+   - Proteger a lista de assets curados via **`CuratedManifest`** dentro de `GenCanvas.save_png` impediu definitivamente que rodar `generate_placeholders.gd` destrua arte curada ou seus `*_n.png`.
+10. **Escalabilidade Comprovada do Padrão "Coordenador + Subagentes Limpos Sequenciais" (14/14 Issues):**
+    - Repetir o protocolo `/grill-me` → plano fechado (`docs/plano-ciclo-3-combate-e-arte.md`) → 7 subagentes limpos sequenciais (`#36`→`#42`) manteve **0 novos scripts `> 600` linhas** (inclusive reduzindo `combatant_body.gd` de `598` para `536` linhas ao extrair `CombatAwakeningComponent` e `MeleeMasteryFX`), **0 regressões** nos modos antigos e **17/17 PASS** no fechamento.
 
 ---
 
@@ -97,3 +107,12 @@ Post-mortem do **Kage no Michi** (**Issues `#1`–`#35`**, Action RPG 2D Top-Dow
 18. **Status acumulável (`SANGRAMENTO`) somando DPS infinitamente após atingir o teto de stacks:**
    - **Causa:** `StatusHandler.apply_status` limitava `next_stacks = mini(3, prev_stacks + 1)`, mas aplicava `+ dps * 0.50` sempre que `prev_stacks > 0`, sem checar `next_stacks > prev_stacks`. Em lutas 1×3 contra 3 inimigos com lâminas, o Sangramento subia de `8 DPS` até o teto absoluto de `36 DPS` (~`500` de dano verdadeiro em 15s).
    - **Solução:** só escale o DPS quando um novo stack for realmente adicionado (`prev_stacks > 0 and next_stacks > prev_stacks`); no teto de stacks, reaplicações renovam apenas a duração (`maxf(existing_dps, dps)`). Combine com percepção de armadilhas (`shinobi_traps`) em `CombatPerception` para evitar que a IA pise em bombas sem reagir.
+19. **Shaders de deslocamento de UV em spritesheets (`32×4`) vazando pixels da célula vizinha:**
+   - **Causa:** aplicar deslocamento horizontal de onda (`sin(TIME + UV.y)`) diretamente em `UV` global num `Sprite2D` com `hframes = 32, vframes = 4` faz a leitura cruzar a borda da célula e puxar pixels do frame seguinte (ou de outra direção!).
+   - **Solução:** converta para coordenadas locais da célula (`vec2 cell_uv = fract(UV * vec2(32.0, 4.0))`), aplique a âncora nos ombros (`cell_uv.y > 0.45`) e faça `clamp` estrito dentro do sub-retângulo da célula original (`[cell_min + half_px, cell_max - half_px]`) antes de amostrar `TEXTURE` (padrão usado em `cloth_flutter.gdshader`).
+20. **Props destrutíveis distraindo a IA ou deixando colisão/hurtbox fantasma após quebrar:**
+   - **Causa:** colocar objetos quebráveis em `&"combatants"` ou com `team_id` hostil faz a `UtilityAIBrain` desperdiçar jutsus em caixas/pilares; esquecer de desativar `Hurtbox` e `StaticBody2D` no mesmo frame trava *Auto-Walk* e gera hits duplicados.
+   - **Solução:** use `team_id` neutro dedicado (`98`), **nunca** adicione ao grupo `&"combatants"`, desative `collision_layer = 0`, `Hurtbox.monitoring/monitorable = false` e remova de `&"hurtboxes"` imediatamente ao transitar para `BROKEN` (mantendo o sprite em destroços `z_index = -4`).
+21. **Efeitos atrasados (Eco de Corte) com `get_tree().create_timer()` vazando callbacks ou órfãos em troca de cena:**
+   - **Causa:** agendar golpes secundários atrasados via `SceneTreeTimer` continua disparando mesmo após o combatente morrer, resetar ou a cena ser liberada, exigindo checagens espalhadas e gerando órfãos/erros em testes headless rápidos.
+   - **Solução:** processe ações atrasadas em uma **fila determinística** dentro do próprio componente (`MeleeMasteryFX.tick(delta, body)`), esvaziada automaticamente em `reset()` e na morte/saída da árvore (`0` timers pendentes, `0` nós órfãos).
